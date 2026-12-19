@@ -135,3 +135,35 @@ test('settings conflicts preserve drafts and cancelled edits leave stored profil
  await button(other,'Değişikliklerden vazgeç').click()
  await expect(other.getByText('Öneriler nasıl oluşuyor?')).toBeVisible()
 })
+
+test('profile read failure and lost save response can both be recovered',async({page:p})=>{
+ await p.goto('/settings')
+ await signup(p)
+ await p.route('**/api/session',route=>route.abort())
+ await p.reload()
+ await expect(p.getByRole('alert')).toContainText('Oturum kontrol edilemedi')
+ await p.unroute('**/api/session')
+ await button(p,'Tekrar dene').click()
+ await p.getByLabel('Görünen ad').fill('Kaydedilen ad')
+ await p.route('**/api/me/profile',async route=>{
+   if(route.request().method()==='PATCH'){await route.fetch();await route.abort()}
+   else await route.continue()
+ })
+ await button(p,'Kaydet').click()
+ await expect(p.getByRole('alert')).toContainText('doğrulanmadı')
+ await expect(p.getByLabel('Görünen ad')).toHaveValue('Kaydedilen ad')
+ await p.unroute('**/api/me/profile')
+ await button(p,'Kaydet').click()
+ await expect(p.getByText('Ayarların kaydedildi.')).toBeVisible()
+})
+
+test('unknown route offers a safe return and course errors stay recoverable',async({page:p})=>{
+ await p.goto('/yok')
+ await expect(p.getByRole('alert')).toContainText('bulunamadı')
+ await link(p,'Ana sayfa').click()
+ await p.goto('/courses/missing')
+ await signup(p)
+ await expect(p.getByRole('alert')).toContainText('kullanılamıyor')
+ await link(p,'Ana sayfa').click()
+ await expect(p.getByRole('heading',{name:/Merhaba/})).toBeVisible()
+})

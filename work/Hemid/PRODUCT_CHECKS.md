@@ -12,9 +12,9 @@ Adayın gerçek sürümünü DELIVERY.md ile eşleştir. Inventory alanına kend
 | AT37 | Ayarlar girişi | NOT RUN | — | — |
 | AT38 | Ayar kalıcılığı | NOT RUN | — | — |
 | AT39 | Form doğrulama | NOT RUN | — | — |
-| AT40 | Vazgeçme | NOT RUN | — | — |
-| AT41 | Kayıt kaybı | NOT RUN | — | — |
-| AT42 | İki sekme | NOT RUN | — | — |
+| AT40 | Vazgeçme | PASS | Kirli formda kal, vazgeç ve güvenli ayrıl yolları Edge üzerinde çalıştı. | settings conflicts |
+| AT41 | Kayıt kaybı | PASS | Oturum/profil yüklemesi kesilince yeniden yükleme çalıştı. PATCH sunucuda işlendi, yanıt kaybından sonra taslak korundu ve aynı ayarlar uzlaştırıldı. | profile read failure |
+| AT42 | İki sekme | PASS | İkinci sekmenin eski sürümü 409 aldı. Taslak incelemesinden vazgeçince ilk sekmenin kaydı geri geldi. | settings conflicts |
 | AT43 | Hedefi sıfırlama | NOT RUN | — | — |
 | AT44 | Hareket tercihi | NOT RUN | — | — |
 | AT45 | Hesap erişimi | NOT RUN | — | — |
@@ -42,13 +42,13 @@ Adayın gerçek sürümünü DELIVERY.md ile eşleştir. Inventory alanına kend
 | AT67 | Dil dersleri ve sınavlar | NOT RUN | — | — |
 | AT68 | Yükleme ve içerik yönetimi | NOT RUN | — | — |
 | AT70 | Deneme oluşturma | NOT RUN | — | — |
-| AT71 | Sınavda kesinti | NOT RUN | — | — |
+| AT71 | Sınavda kesinti | NOT RUN | Yanıt yeniden okunabildi. Süre sunucuda dolduğunda tekrar teslim puanı çoğaltmadı. | test_exam |
 | AT72 | Sonuç, itiraz ve tekrar | NOT RUN | — | — |
 | AT73 | Farklı kurumlar ve mentorluk | NOT RUN | — | — |
 | AT74 | Kanal ve moderasyon | NOT RUN | — | — |
 | AT75 | Öğrenci iletişim talebi | NOT RUN | — | — |
 | AT76 | Davet ve otomatik karşılama | NOT RUN | — | — |
-| AT77 | Çocuk ve belirsiz yaş | NOT RUN | — | — |
+| AT77 | Çocuk ve belirsiz yaş | PASS | Yaşı belirsiz ve çocuk hesaplarında üç teklif türünde kabulden önce ve sonra kişisel kart açılmadı. Geri çekme, ayrılma veya rol bitişinde erişim kapandı. | test_offers |
 | AT78 | Gelen kutusu | NOT RUN | — | — |
 | AT79 | Sosyal destek ve uzman | NOT RUN | — | — |
 | AT80 | Kariyer ve acil durum | NOT RUN | — | — |
