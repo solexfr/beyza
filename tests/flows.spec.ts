@@ -167,3 +167,43 @@ test('unknown route offers a safe return and course errors stay recoverable',asy
  await link(p,'Ana sayfa').click()
  await expect(p.getByRole('heading',{name:/Merhaba/})).toBeVisible()
 })
+
+test('mobile keyboard opens settings and returns to the originating route',async({page:p})=>{
+ await p.setViewportSize({width:360,height:800})
+ await p.goto('/settings')
+ await expect(p).toHaveURL(/login$/)
+ await signup(p)
+ await expect(p.getByRole('heading',{name:'Ayarlar'})).toBeVisible()
+ await p.reload()
+ for(const path of ['/dashboard','/courses/K01','/chat']){
+   await p.goto(path)
+   await button(p,'Profil menüsü').press('Enter')
+   await link(p,'Ayarlar').press('Enter')
+   await expect(p.getByRole('heading',{name:'Ayarlar'})).toBeVisible()
+   await link(p,'← Geri').press('Enter')
+   expect(new URL(p.url()).pathname).toBe(path)
+ }
+})
+
+test('resetting saved preferences needs confirmation and an explicit save',async({page:p})=>{
+ await p.goto('/settings')
+ await signup(p)
+ const goal=p.getByRole('combobox',{name:'Hedef',exact:true})
+ await goal.selectOption('K02')
+ await button(p,'Kaydet').click()
+ await expect(p.getByText('Ayarların kaydedildi.')).toBeVisible()
+ let writes=0
+ p.on('request',r=>{if(r.method()==='PATCH')writes++})
+ await button(p,'Tercihleri sıfırla').click()
+ await p.getByRole('dialog').getByText('Vazgeç',{exact:true}).click()
+ await expect(goal).toHaveValue('K02')
+ await button(p,'Tercihleri sıfırla').click()
+ await button(p,'Onayla').click()
+ await expect(goal).toHaveValue('')
+ expect(writes).toBe(0)
+ await button(p,'Kaydet').click()
+ await expect(p.getByText('Ayarların kaydedildi.')).toBeVisible()
+ await p.reload()
+ await expect(goal).toHaveValue('')
+ expect(writes).toBe(1)
+})

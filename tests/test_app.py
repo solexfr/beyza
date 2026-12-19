@@ -248,3 +248,34 @@ def test_acceptance_examples(tmp_path):
     assert c.get("/api/resources/demo-source-1/package").status_code==200
     assert c.get("/api/resources/demo-source-2/package").status_code==403
     assert c.get("/api/resources/demo-source-2/export").status_code==403
+
+def test_profile_persists_for_only_its_owner():
+    owner, other = user("profile-owner"), user("profile-other")
+    original = owner.get("/api/me/profile").json()
+    for invalid in ({"name": " "}, {"name": "x"*61}, {"minutes": 9}):
+        assert change(owner, **invalid).status_code == 422
+    assert owner.get("/api/me/profile").json()["rev"] == original["rev"]
+    updates = dict(name="Yeni ad", goal="K02", level="LGS", minutes=15, reduced=True)
+    assert change(owner, **updates).status_code == 200
+    assert owner.post("/api/auth/logout").status_code == 200
+    assert owner.post("/api/auth/login", json={"email":original["email"], "password":"example!987"}).status_code == 200
+    stored = owner.get("/api/me/profile").json()
+    assert stored["rev"] == original["rev"]+1
+    assert all(stored["profile"][key] == value for key,value in updates.items())
+    assert owner.get("/api/me/dashboard").json()["picks"][0]["id"] == "K02"
+    profile = other.get("/api/me/profile").json()["profile"]
+    assert (profile["name"],profile["goal"],profile["minutes"],profile["reduced"]) == ("profile-other","",0,False)
+
+def test_password_change_preserves_only_current_session():
+    owner = user("change-password")
+    other = client()
+    credentials = {"email":"change-password@example.invalid", "password":"example!987"}
+    assert other.post("/api/auth/login", json=credentials).status_code == 200
+    new_password = "changed!987"
+    assert owner.post("/api/auth/password", json={"old":"wrong", "password":new_password}).status_code == 422
+    assert other.get("/api/session").json() is not None
+    assert owner.post("/api/auth/password", json={"old":credentials["password"], "password":new_password}).status_code == 200
+    assert owner.get("/api/session").json() is not None
+    assert other.get("/api/session").json() is None
+    assert other.post("/api/auth/login",json=credentials).status_code == 401
+    assert other.post("/api/auth/login",json={**credentials,"password":new_password}).status_code == 200

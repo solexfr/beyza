@@ -50,11 +50,11 @@ return <label>{title}<select value={value} onChange={e=>on(e.target.value)}>{opt
 export function Modal({title,close,children}:{title:string,close:()=>void,children:React.ReactNode}){
  const d=useRef<HTMLDialogElement>(null)
  useEffect(()=>{const node=d.current!;node.showModal();return ()=>node.close()},[])
- return <dialog ref={d} aria-label={title} onCancel={close} onClick={e=>{if(e.target===d.current)close()}}><section className="stack"><div className="row between"><h2>{title}</h2><button aria-label="Kapat" onClick={close}>×</button></div>{children}</section></dialog>
+ return <dialog ref={d} aria-label={title} onCancel={close} onClick={e=>{if(e.target===d.current)close()}}><section className="stack"><div className="row between"><h2>{title}</h2><button type="button" aria-label="Kapat" onClick={close}>×</button></div>{children}</section></dialog>
 }
 export function Confirm({title,children,on,label='Onayla'}:{title:string,children?:React.ReactNode,on:()=>void,label?:string}){
  const [open,show]=useState(false)
- return <><button type="button" onClick={()=>show(true)}>{title}</button>{open&&<Modal title={title} close={()=>show(false)}>{children}<div className="row"><button onClick={()=>show(false)}>Vazgeç</button><button className="primary" onClick={()=>{show(false);on()}}>{label}</button></div></Modal>}</>
+ return <><button type="button" onClick={()=>show(true)}>{title}</button>{open&&<Modal title={title} close={()=>show(false)}>{children}<div className="row"><button type="button" onClick={()=>show(false)}>Vazgeç</button><button type="button" className="primary" onClick={()=>{show(false);on()}}>{label}</button></div></Modal>}</>
 }
 export function Back(){const {state}=useLocation();return <Link className="button" to={state?.back?.match(/^\/(courses|chat|dashboard|resources|plan|languages|mentors|inbox|studio|support|exams|offline)(\/[\w-]+)?$/)?.[0]||'/dashboard'}>← Geri</Link>}
 export class Boundary extends React.Component<React.PropsWithChildren,{failed:boolean}>{

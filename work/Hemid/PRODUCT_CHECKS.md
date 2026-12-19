@@ -9,15 +9,15 @@ Adayın gerçek sürümünü DELIVERY.md ile eşleştir. Inventory alanına kend
 
 | ID | Alan | Durum | Gözlenen sonuç | Kanıt yolu veya test adı |
 |---|---|---|---|---|
-| AT37 | Ayarlar girişi | NOT RUN | — | — |
-| AT38 | Ayar kalıcılığı | NOT RUN | — | — |
+| AT37 | Ayarlar girişi | PASS | Misafir doğrudan ayarlardan girişe yönlendirildi. Üyelik ve yenileme sonrası panel, kurs ve sohbetten mobil klavyeyle ayarlara girip aynı rotaya dönüldü. | mobile keyboard opens settings |
+| AT38 | Ayar kalıcılığı | PASS | Ad, hedef, düzey ve süre bir sürüm değişikliğiyle saklandı. Yeniden giriş ve panel önerisi doğrulandı. İkinci üyenin tercihleri ayrı kaldı. | course, test_profile_persists_for_only_its_owner |
 | AT39 | Form doğrulama | NOT RUN | — | — |
 | AT40 | Vazgeçme | PASS | Kirli formda kal, vazgeç ve güvenli ayrıl yolları Edge üzerinde çalıştı. | settings conflicts |
 | AT41 | Kayıt kaybı | PASS | Oturum/profil yüklemesi kesilince yeniden yükleme çalıştı. PATCH sunucuda işlendi, yanıt kaybından sonra taslak korundu ve aynı ayarlar uzlaştırıldı. | profile read failure |
 | AT42 | İki sekme | PASS | İkinci sekmenin eski sürümü 409 aldı. Taslak incelemesinden vazgeçince ilk sekmenin kaydı geri geldi. | settings conflicts |
 | AT43 | Hedefi sıfırlama | NOT RUN | — | — |
 | AT44 | Hareket tercihi | NOT RUN | — | — |
-| AT45 | Hesap erişimi | NOT RUN | — | — |
+| AT45 | Hesap erişimi | PASS | Şifre değişiminde diğer oturum sonlandı. Kurtarma kodu bir kez çalıştı ve yeni şifreyle giriş doğrulandı. | test_password_change_preserves_only_current_session, test_recovery |
 | AT46 | Yardım ve gizlilik | NOT RUN | — | — |
 | AT47 | Sohbeti silme | NOT RUN | — | — |
 | AT48 | Silme hatası ve yarış | NOT RUN | — | — |
