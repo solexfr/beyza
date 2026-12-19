@@ -24,7 +24,7 @@ def failure(status,message,headers=None):
 async def guard(r:Request,call_next):
     ref=uid()[:10]
     try:
-        if r.method not in ("GET","HEAD") and (r.headers.get("origin")!=ORIGIN or r.headers.get("x-beyza")!="1"):
+        if r.method not in ("GET","HEAD") and (r.headers.get("origin") not in ORIGINS or r.headers.get("x-beyza")!="1"):
             res=failure(403,"Güvenli bağlantı doğrulanamadı.")
         elif int(r.headers.get("content-length",0))>21*1024*1024:
             res=failure(413,"Dosya başına sınır 20 MB.")

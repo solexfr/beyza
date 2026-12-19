@@ -2,6 +2,10 @@
 
 Türkiye Türkçesiyle öğrenme platformu. Bu sürüm Hemid’in devam eden geliştirme çalışmasıdır.
 
+## Docker ile çalıştırma
+
+En kolay yol: `docker compose up -d --build`, ardından http://127.0.0.1:8000. Ayrıntılar, AI anahtarları, port ve örnek hesaplar için [DOCKER.md](DOCKER.md).
+
 ## Yerel çalıştırma
 
 Python 3.12, Node 24 ve pnpm kullanılır. Python sanal ortamını etkinleştirdikten sonra aşağıdaki komutları repo kökünde çalıştırın.

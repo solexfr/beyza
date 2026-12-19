@@ -7,7 +7,8 @@ from pydantic import BaseModel, ConfigDict
 
 load_dotenv()
 DATA = Path(os.getenv("DATA_DIR","data"))
-ORIGIN = os.getenv("BEYZA_ORIGIN","http://127.0.0.1:8000").rstrip("/")
+ORIGINS = tuple(o.strip().rstrip("/") for o in os.getenv("BEYZA_ORIGIN","http://127.0.0.1:8000").split(",") if o.strip())
+ORIGIN = ORIGINS[0]
 VERSION = "0.1.0"
 def uid(): return secrets.token_hex(16)
 def now(): return int(time.time())

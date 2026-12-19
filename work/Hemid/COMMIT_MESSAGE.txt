@@ -15,9 +15,14 @@ Edilənlər
   - GAP-005: qonaq /chat?mode=SUPPORT|LEVEL girişdən sonra ?mode itirirdi.
   - GAP-006: Ayarlarda ad səhv olanda sahə işarələnmirdi (aria-invalid, fokus).
   - GAP-007: paneldə pozuq/null tövsiyə cavabı komponenti çökdürə bilərdi.
-- Docker: Dockerfile, compose.yaml, .dockerignore.
-  `docker compose up -d --build` → http://127.0.0.1:8000 (data: beyza-data
-  volume, .env könüllü). Konteynerdə /health, /ready, SPA, API və OCR yoxlanıb.
+- Docker (komandanın hər üzvü öz kompüterində işə salsın deyə):
+  Dockerfile, compose.yaml, .dockerignore, DOCKER.md (azərbaycanca bələdçi),
+  README-də keçid, .env.example-də BEYZA_PORT / BEYZA_DATA_DIR.
+  `docker compose up -d --build` → http://127.0.0.1:8000 və ya localhost:8000
+  (data: beyza-data volume, .env könüllü). Təmiz klon simulyasiyasında sıfırdan
+  build, qeydiyyat, giriş, restartdan sonra data, OCR və nümunə hesablar yoxlanıb.
+- server/core.py + main.py: BEYZA_ORIGIN vergüllə bir neçə ünvan qəbul edir
+  (Docker-də 127.0.0.1 və localhost ikisi də işləyir, yad origin 403).
 - playwright.config.ts: BEYZA_URL verilsə testlər işləyən serverə (məs. Docker)
   gedir; BEYZA_DATA test DB qovluğunu paylaşır.
 - PRODUCT_CHECKS: 47 PASS, 0 NOT RUN, Open required 0, açıq GAP yoxdur.
