@@ -1,0 +1,44 @@
+Close AT37–AT84 developer checks, fix sign-out and return-path bugs, add Docker
+
+Vəziyyət (19.12.2026 20:30 +03, Hemid / R9, növbəti agent üçün):
+
+Edilənlər
+- Testlər:
+  - tests/acceptance.spec.ts (AT39–AT58), tests/modules.spec.ts (AT61–AT84
+    arayüz yolları), tests/partials.spec.ts (AT59, AT66, AT67, AT71/72, AT81).
+  - tests/test_modules.py (AT61–AT83 server şərtləri, AT65/70/73/78 əlavələri).
+  - Nəticə: 40/40 Edge testi, 43 API testi; BEYZA_LIVE_TEST=yes ilə canlı
+    provayder testi də keçir. Docker konteynerinə qarşı 24/24 Edge testi keçir.
+- Düzəlişlər (work/Hemid/PRODUCT_CHECKS.md, GAP-004..007, hamısı FIXED):
+  - GAP-004: çıxışdan sonra istifadəçi ana səhifə yerinə girişə düşürdü
+    (src/main.tsx: leave/Require).
+  - GAP-005: qonaq /chat?mode=SUPPORT|LEVEL girişdən sonra ?mode itirirdi.
+  - GAP-006: Ayarlarda ad səhv olanda sahə işarələnmirdi (aria-invalid, fokus).
+  - GAP-007: paneldə pozuq/null tövsiyə cavabı komponenti çökdürə bilərdi.
+- Docker: Dockerfile, compose.yaml, .dockerignore.
+  `docker compose up -d --build` → http://127.0.0.1:8000 (data: beyza-data
+  volume, .env könüllü). Konteynerdə /health, /ready, SPA, API və OCR yoxlanıb.
+- playwright.config.ts: BEYZA_URL verilsə testlər işləyən serverə (məs. Docker)
+  gedir; BEYZA_DATA test DB qovluğunu paylaşır.
+- PRODUCT_CHECKS: 47 PASS, 0 NOT RUN, Open required 0, açıq GAP yoxdur.
+  DELIVERY.md-də ilk üç qutu işarələnib, Status hələ WORKING, Revision NONE.
+
+Qalanlar (bu commit-dən sonra)
+- DELIVERY.md və PRODUCT_CHECKS.md-də Revision sahəsini bu commit-in hash-i ilə
+  eyni et, Evidence: work/Hemid/PRODUCT_CHECKS.md yaz, dördüncü qutunu işarələ.
+- `python tools/continuity.py product` keçsin (uyğun revision ilə nüsxədə
+  "format OK" verib), sonra Status: READY. Kiçik ayrıca commit kifayətdir.
+- Ortaq mərhələ (14_KOORDINASYON) dörd təhvil hazır olmadan açılmır.
+- UI17/AT69 (canlı dərs) istifadəçi qərarı ilə kapsamdan çıxarılıb.
+
+Server
+- 85.132.99.226:2322 (layihe) üzərində /opt/beyza + systemd `beyza` + nginx :80
+  quraşdırılıb və VM daxilində işləyir, amma VM NAT arxasındadır, xaricdən
+  açılmır. İstifadəçi server işini hələlik dayandırıb; altyapı Alper-dədir.
+
+İşə salma
+- Python 3.12 + .venv (`pip install -r requirements.txt`), Node LTS.
+- `node node_modules/typescript/bin/tsc --noEmit` və
+  `node node_modules/vite/bin/vite.js build`
+- `python -m pytest -q` və `node node_modules/@playwright/test/cli.js test`
+  (Edge kanalı; giriş limiti 30/dəq olduğu üçün testlər lazım gələndə gözləyir).

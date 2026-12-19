@@ -1,9 +1,9 @@
 # Hemid · Yerel ürün kontrolleri
 
 Run: Beyza-R9-01
-Revision: NONE
+Revision: 5b6a00b + yerel değişiklikler (commit edilmedi, 19.12.2026 20:30 +03)
 Inventory: work/Hemid/INVENTORY.md
-Open required: UNKNOWN
+Open required: 0
 
 Adayın gerçek sürümünü DELIVERY.md ile eşleştir. Inventory alanına kendi ekran ve kontrol envanterinin sabit yolunu yaz. Sonuçlar NOT RUN, FAIL veya PASS olabilir. Her denemede gerçek sonucu ve kanıtı gir. Open required alanına keşfettiğin çözülmemiş zorunlu eksik sayısını yaz. Kayıtların hepsi kanıtlandıysa ve açık zorunlu iş sıfırsa yerel kontrol kapanır. Bu kayıtlar QA kabulü vermez.
 
@@ -11,51 +11,51 @@ Adayın gerçek sürümünü DELIVERY.md ile eşleştir. Inventory alanına kend
 |---|---|---|---|---|
 | AT37 | Ayarlar girişi | PASS | Misafir doğrudan ayarlardan girişe yönlendirildi. Üyelik ve yenileme sonrası panel, kurs ve sohbetten mobil klavyeyle ayarlara girip aynı rotaya dönüldü. | mobile keyboard opens settings |
 | AT38 | Ayar kalıcılığı | PASS | Ad, hedef, düzey ve süre bir sürüm değişikliğiyle saklandı. Yeniden giriş ve panel önerisi doğrulandı. İkinci üyenin tercihleri ayrı kaldı. | course, test_profile_persists_for_only_its_owner |
-| AT39 | Form doğrulama | NOT RUN | — | — |
+| AT39 | Form doğrulama | PASS | Boşluklu ad kaydedilmedi; alan aria-invalid ile işaretlendi, alan altı hata ve odak ada geldi, seçili hedef korundu. Düzeltince tek PATCH. Süre yalnız sunucunun kabul ettiği seçenekleri sunar. | acceptance.spec.ts › AT39, test_profile_persists_for_only_its_owner |
 | AT40 | Vazgeçme | PASS | Kirli formda kal, vazgeç ve güvenli ayrıl yolları Edge üzerinde çalıştı. | settings conflicts |
 | AT41 | Kayıt kaybı | PASS | Oturum/profil yüklemesi kesilince yeniden yükleme çalıştı. PATCH sunucuda işlendi, yanıt kaybından sonra taslak korundu ve aynı ayarlar uzlaştırıldı. | profile read failure |
 | AT42 | İki sekme | PASS | İkinci sekmenin eski sürümü 409 aldı. Taslak incelemesinden vazgeçince ilk sekmenin kaydı geri geldi. | settings conflicts |
-| AT43 | Hedefi sıfırlama | NOT RUN | — | — |
-| AT44 | Hareket tercihi | NOT RUN | — | — |
+| AT43 | Hedefi sıfırlama | PASS | Sıfırlama önce iptal edildi (K03 kaldı), sonra onay + Kaydet ile genel başlangıç döndü. K01 tamamlaması ve sohbet korundu. | acceptance.spec.ts › AT43 |
+| AT44 | Hareket tercihi | PASS | Sistem azaltmada durağan PNG, durdur düğmesi yok, balon animasyonu none. Üye tercihi yenilemede kaldı; ikinci üye etkilenmedi; kapatınca sistem ayarına döndü. | acceptance.spec.ts › AT44 |
 | AT45 | Hesap erişimi | PASS | Şifre değişiminde diğer oturum sonlandı. Kurtarma kodu bir kez çalıştı ve yeni şifreyle giriş doğrulandı. | test_password_change_preserves_only_current_session, test_recovery |
-| AT46 | Yardım ve gizlilik | NOT RUN | — | — |
-| AT47 | Sohbeti silme | NOT RUN | — | — |
-| AT48 | Silme hatası ve yarış | NOT RUN | — | — |
-| AT49 | Oturum değişimi | NOT RUN | — | — |
-| AT50 | Kayıp sayfa | NOT RUN | — | — |
-| AT51 | Bağlantı yok | NOT RUN | — | — |
-| AT52 | Yanıt kaybı | NOT RUN | — | — |
-| AT53 | Gecikme ve sıra | NOT RUN | — | — |
-| AT54 | Kota ve uzun mesaj | NOT RUN | — | — |
-| AT55 | Kısmi kesinti | NOT RUN | — | — |
-| AT56 | Boş ve tamamlanmış durum | NOT RUN | — | — |
-| AT57 | Görünüm bozulması | NOT RUN | — | — |
-| AT58 | Beklenmeyen hata | NOT RUN | — | — |
-| AT59 | Tüm etkileşimler | NOT RUN | — | — |
-| AT60 | Eksiklerin son taraması | NOT RUN | — | — |
-| AT61 | İki giriş ve arama | NOT RUN | — | — |
-| AT62 | Üç sohbet bölümü | NOT RUN | — | — |
-| AT63 | Farklı düzeylerde ölçme | NOT RUN | — | — |
-| AT64 | Tercih ve yol haritası | NOT RUN | — | — |
-| AT65 | Kaynakla soru cevap | NOT RUN | — | — |
-| AT66 | Metin seçimi ve OCR | NOT RUN | — | — |
-| AT67 | Dil dersleri ve sınavlar | NOT RUN | — | — |
-| AT68 | Yükleme ve içerik yönetimi | NOT RUN | — | — |
-| AT70 | Deneme oluşturma | NOT RUN | — | — |
-| AT71 | Sınavda kesinti | NOT RUN | Yanıt yeniden okunabildi. Süre sunucuda dolduğunda tekrar teslim puanı çoğaltmadı. | test_exam |
-| AT72 | Sonuç, itiraz ve tekrar | NOT RUN | — | — |
-| AT73 | Farklı kurumlar ve mentorluk | NOT RUN | — | — |
-| AT74 | Kanal ve moderasyon | NOT RUN | — | — |
-| AT75 | Öğrenci iletişim talebi | NOT RUN | — | — |
-| AT76 | Davet ve otomatik karşılama | NOT RUN | — | — |
+| AT46 | Yardım ve gizlilik | PASS | Yardım sayfasındaki panel, sohbet, katalog ve çevrimdışı bağlantıları gerçek ekranları açtı. Sahte destek eylemi yok. | acceptance.spec.ts › AT46 |
+| AT47 | Sohbeti silme | PASS | İki sohbetten silme önce iptal edildi, sonra biri silindi. Yenilemede geri gelmedi, diğeri açılıyor, silinen adres güvenli hata veriyor. | acceptance.spec.ts › AT47 |
+| AT48 | Silme hatası ve yarış | PASS | 500 dönen silmede kayıt kaldı ve hata gösterildi. Bekletilen AI yanıtı silmeden sonra döndü, sohbet geri gelmedi. | acceptance.spec.ts › AT48, test_chat |
+| AT49 | Oturum değişimi | PASS | Bir sekmede çıkış, kirli Ayarlar sekmesini de ana sayfaya taşıdı; yeni hesapta eski taslak ve kapsül metni yok. Süresi dolan oturum tek giriş yönlendirmesi yaptı. GAP-004 düzeltildi. | acceptance.spec.ts › AT49 |
+| AT50 | Kayıp sayfa | PASS | Bilinmeyen rota, başka üyenin sohbeti, kaldırılmış kurs ve kaynak güvenli hata ve Ana sayfa ile döndü; teknik ayrıntı yok. | acceptance.spec.ts › AT50, flows.spec.ts › unknown route |
+| AT51 | Bağlantı yok | PASS | Ağ kesikken sohbet ve kurs tamamlaması kaydedildi görünmedi, taslak kaldı. Ağ dönünce tek kayıt oluştu. | acceptance.spec.ts › AT51 |
+| AT52 | Yanıt kaybı | PASS | Sunucu işledikten sonra yanıtı düşürülen mesaj, kurs tamamlaması ve ipucu tekrar denemede tek kayıt verdi. | acceptance.spec.ts › AT52, test_progress_and_help |
+| AT53 | Gecikme ve sıra | PASS | Gecikmeli yanıtta çift tıklama ve Enter tek istek gönderdi. Bekleyen yanıt sırasında bölüm değişti, geç yanıt yeni ekrana eklenmedi. | acceptance.spec.ts › AT53 |
+| AT54 | Kota ve uzun mesaj | PASS | 429 ve 413 yanıtlarında açıklayıcı metin, süre, düzenlenebilir girdi ve elle Tekrar dene var; otomatik tekrar isteği yok. Girdi 2000 karakter. | acceptance.spec.ts › AT54 |
+| AT55 | Kısmi kesinti | PASS | Öneri 503, bozuk, null ve bağlantı hatasında bileşen düzeyinde Tekrar dene ve katalog bağlantısı; boş sonuç hatadan ayrı metin gösterdi. GAP-007. | acceptance.spec.ts › AT55 |
+| AT56 | Boş ve tamamlanmış durum | PASS | Yeni üyede geçmişsiz sohbet, açık istek yok, boş gelen kutusu ve üç kurs bitince “Tüm kursları tamamladın.” her biri sonraki eylemle göründü. | acceptance.spec.ts › AT56 |
+| AT57 | Görünüm bozulması | PASS | Maskot dosyaları yüklenmeyince metin yedeği ve balon kaldı. 60 karakterlik ad 360 px ekranda taşma yapmadı; kısa ekranda mesaj alanı görünür. | acceptance.spec.ts › AT57 |
+| AT58 | Beklenmeyen hata | PASS | localStorage erişilemezken tanıtım ve üyelik çalıştı. Null alanlı kurs yanıtı beyaz sayfa yerine bölüm hatası verdi, Tekrar dene ile düzeldi. | acceptance.spec.ts › AT58 |
+| AT59 | Tüm etkileşimler | PASS | 18 üye rotası 3 genişlikte; menü, Ayarlar, sohbet, kurs, plan, dil, okuyucu, gelen kutusu kontrolleri; stüdyoda Makale yükleme, inceleme kuyruğunda Onayla istemi ve sınav itirazı uçtan uca geçti. | flows/acceptance/modules.spec.ts, partials.spec.ts › AT59 |
+| AT60 | Eksiklerin son taraması | PASS | Aynı yerel sürümde tüm takım tekrar koştu: 40/40 tarayıcı testi (yeni ve dönen sentetik üyeler), 43 API testi, canlı sağlayıcı testi; Docker konteynerine karşı 24/24 tarayıcı testi. Son taramada AT51 test seçicisi düzeltildi, ürün kusuru çıkmadı. | playwright 40 passed, pytest 43 passed, test_providers.py::test_live, BEYZA_URL=127.0.0.1:8000 24 passed |
+| AT61 | İki giriş ve arama | PASS | Misafir Kaynaklar sekmesinde boş arama ve Filtreleri temizle, Düzey filtresi, kart seçimi; kayıttan sonra aynı kaynak açıldı. Kaldırılmış kaynak kataloğa yönlendirdi. Açık katalog özel içerik taşımaz. | modules.spec.ts › AT61, test_at61_public_catalog_has_no_private_lesson_content |
+| AT62 | Üç sohbet bölümü | PASS | Üç bölüm arasında geçişte destek metni başka bölüme taşınmadı; izinsiz destek turu yerel yanıt aldı ve geçmişe yazılmadı. Misafirin ilk mesajı bir kez teslim edildi. GAP-005 düzeltildi. | modules.spec.ts › AT62, flows.spec.ts › chat, test_chat |
+| AT63 | Farklı düzeylerde ölçme | PASS | Dört düzeyde farklı görevler. İki “Bilmiyorum”, çelişkili ve yardımlı yanıtlar ve erken bitirme kesin düzey atamadı. | modules.spec.ts › AT63 |
+| AT64 | Tercih ve yol haritası | PASS | Plan adımı ertele, tamamla, geri al, kaldır ve kaydet yenilemede kaldı. Reddedilen konu önerilerden çıktı, gizlenen kaynaklı adım işaretlendi ve değiştirildi. Gizli konu ve kapalı video sunucuda reddedildi. | modules.spec.ts › AT64, test_at64_hidden_topic_and_disallowed_video_cannot_enter_plan |
+| AT65 | Kaynakla soru cevap | PASS | Makale, kitap, ders notu, test sorusu ve video metni türlerinin her biri kendi uzak bölümüne atıf verdi; kaynak kaldırılınca atıf ve sözcük geçersizleşti, kanıtsız atıf engellendi. Canlı sağlayıcı (openai, anthropic) atıflı yanıt verdi. | test_at65_each_text_kind_cites_a_far_section, test_at65_question_and_video_text_sources_cite_their_own_text, test_at65_removed_source_invalidates_citations_and_words, test_providers.py::test_live |
+| AT66 | Metin seçimi ve OCR | PASS | Çift tıklama, klavye ve dokunmatik seçim soruyu doldurdu; dil değişince sayfa konumu kaldı; OCR yerelde ve Docker konteynerinde sentetik görüntüyü okudu. | modules.spec.ts › AT66, partials.spec.ts › AT66, test_scan |
+| AT67 | Dil dersleri ve sınavlar | PASS | Arapça RTL, eşleştirme, ayrı dil çifti ilerlemesi, ünite sınavı, çift eklemenin tek kayıt vermesi ve Türkçe hedef dil (İngilizce açıklama) arayüzde geçti. | modules.spec.ts › AT67, partials.spec.ts › AT67, test_plan_languages |
+| AT68 | Yükleme ve içerik yönetimi | PASS | Uyumsuz dosya 422, bozuk görüntü işi hata verdi ve silindi, metin dosyası okundu. Haksız gönderim reddedildi, düzeltme istendi, aynı taslak düzeltilip yayımlandı. Yazar ve öğrenci kendini onaylayamadı; geri çekmede erişim kapandı. | test_at68_uploads_reject_wrong_types_and_authors_cannot_self_approve, test_resources |
+| AT70 | Deneme oluşturma | PASS | LGS, TYT ve AYT denemeleri ayrı oluştu; bağımsız çözümle uyuşmayan, mevcut soruyu kopyalayan ve belirsiz seçenekli AI soruları reddedildi; havuz yetersizliği 422. Üretim kuralları model yerine geçen sabit yanıtla denendi; canlı sağlayıcı bağlantısı ayrıca geçti. | test_at70_generated_questions_need_independent_agreement, test_at70_tyt_ayt_and_duplicate_questions, test_providers.py::test_live |
+| AT71 | Sınavda kesinti | PASS | Arayüzde ağ kesilince yanıt kaydedilmiş gösterilmedi, uyarı ve kontrol düğmesi çıktı; bağlantı gelince verilen yanıt sayfa yenilemesinden sonra korundu, teslim tek kez puanlandı; süre sunucuda dolunca tekrar teslim puanı çoğaltmadı. | partials.spec.ts › AT71 AT72, test_exam |
+| AT72 | Sonuç, itiraz ve tekrar | PASS | Teslimden önce çözüm gizli, sonra gerekçe; boş/yanlış ayrımı; itirazla tek yeniden değerlendirme; arayüzde Yeni deneme yolu açıldı. | partials.spec.ts › AT71 AT72, test_exam, test_at72_result_breaks_down_wrong_and_blank_and_hides_answers_before_submit |
+| AT73 | Farklı kurumlar ve mentorluk | PASS | İki örnek kurumdan mentorlar listelendi, öğrenci iki kurumun kanalına katılıp bağlantıları karşılaştırdı ve istek gönderdi; eğitmen rolü süresi bitince stüdyo yetkisi ve kanal kalktı. | test_at73_two_institutions_mentoring_and_expired_roles, test_offers |
+| AT74 | Kanal ve moderasyon | PASS | Katılmadan soru engellendi; telefon, sosyal ağ ve adres içeren gönderiler reddedildi. İnceleme, eğitimci yanıtı, kapanan üst ileti ve yanıtının gizlenmesi, şikâyet ve engelleme doğrulandı. | test_at74_channel_moderation_blocking_and_hidden_parents, test_support_moderation |
+| AT75 | Öğrenci iletişim talebi | PASS | Yinelenen talep tek kayıt; iptalden sonra onay 409, tek geçerli sonuç. Yetişkinde kabulden sonra yalnız onaylı alan açıldı. | test_at75_contact_request_settles_to_one_valid_result, test_offers |
+| AT76 | Davet ve otomatik karşılama | PASS | Ayrılıp yeniden katılmak karşılama davetini çoğaltmadı. Reddedilen davet doğrudan davetle yenilenmedi. | test_at76_rejoining_does_not_duplicate_welcome_and_rejected_offers_stay_closed |
 | AT77 | Çocuk ve belirsiz yaş | PASS | Yaşı belirsiz ve çocuk hesaplarında üç teklif türünde kabulden önce ve sonra kişisel kart açılmadı. Geri çekme, ayrılma veya rol bitişinde erişim kapandı. | test_offers |
-| AT78 | Gelen kutusu | NOT RUN | — | — |
-| AT79 | Sosyal destek ve uzman | NOT RUN | — | — |
-| AT80 | Kariyer ve acil durum | NOT RUN | — | — |
-| AT81 | Düşük veri ve çevrimdışı paket | NOT RUN | — | — |
-| AT82 | Eşitleme ve ortak cihaz | NOT RUN | — | — |
-| AT83 | İçerik koruma ve filigran | NOT RUN | — | — |
-| AT84 | Yeni modüllerin bütünlüğü | NOT RUN | — | — |
+| AT78 | Gelen kutusu | PASS | Sayaç, okundu, başka hesabın verisi, eğitmen yetkisi bitince geçersiz kart; sessize alınan ve engellenen kanal davet üretmedi. | test_at78_inbox_counts_read_state_and_teacher_loss, test_at78_muted_and_blocked_channels_stop_invitations, test_separate_inbox_read_state |
+| AT79 | Sosyal destek ve uzman | PASS | Uygun uzman yokken talep oluşmadı ve arayüz kurum yolunu gösterdi. İzinsiz ve iletişim bilgili talep reddedildi; yanıt ve iptal işlendi; hassas metin panele düşmedi. | test_at79_no_available_expert_creates_no_request_and_sensitive_text_stays_private, modules.spec.ts › AT80 |
+| AT80 | Kariyer ve acil durum | PASS | Kariyerde iki farklı alternatif. Model hatalıyken acil yardım kartı 112 ile açıldı, geçmişe yazılmadı, gönderildi iddiası yok. | modules.spec.ts › AT80, test_at80_emergency_card_works_without_a_model |
+| AT81 | Düşük veri ve çevrimdışı paket | PASS | İzinli paket hazırlandı, yeni sekmede ağsız açıldı, video ve yalnız izleme kaynağı girmedi; alan yetersiz ve süresi geçmiş paket arayüzde ayrı mesajla gösterildi. | flows.spec.ts › offline package, partials.spec.ts › AT81, test_at81_at82_packages_exclude_watch_only_and_sync_once |
+| AT82 | Eşitleme ve ortak cihaz | PASS | Aynı etkinlik iki kez eşitlendi, tek kayıt. Çıkış paketi sildi, ikinci hesap paketi göremedi, çıkıştan sonra eşitleme 401. | modules.spec.ts › AT82, test_at81_at82_packages_exclude_watch_only_and_sync_once |
+| AT83 | İçerik koruma ve filigran | PASS | Yalnız izleme kaynağı dosya ve paket vermedi. PDF’in her sayfasında Beyza bandı ve kopya kodu var; yazı tipi yoksa 503 ve çıplak çıktı yok. | test_resources, test_at83_export_refuses_without_watermark_font |
+| AT84 | Yeni modüllerin bütünlüğü | PASS | 12 modül grubunun tüm satırları aynı yerel sürümde PASS; tarayıcı, API ve konteyner koşuları birlikte geçti. | AT59–AT83 satırları |
 
 ## Ek bulgular
 
@@ -69,4 +69,7 @@ Kimlik biçimi GAP-001, GAP-002. Uygulama iyileştirmesini yalnız bitmiş adayd
 | GAP-001 | Sunucu HTTP başlığı | Canlı ders çıkarılınca CSP sonundaki boşluk HTTP yanıtını engelledi. Boşluk temizlendi. | FIXED | landing |
 | GAP-002 | Üyelik sonrası rota | Panelin yönlendirme yarışı. Tek dönüş kullan. | FIXED | course, chat |
 | GAP-003 | 360 ekran | Kalem logoyu örtüyor, başlık sözcükleri birleşiyor. | FIXED | landing |
-
+| GAP-004 | Başka sekmede veya menüden çıkış | Çıkış önce oturumu boşaltıyor, yönlendirme gecikince üye rotası girişe ve eski hedefe dönüyordu. Çıkış artık doğrudan ana sayfaya gider, bekleyen hedef kaydedilmez. | FIXED | acceptance.spec.ts › AT49 |
+| GAP-005 | Misafirken /chat?mode=SUPPORT veya LEVEL | Giriş dönüşünde sorgu dizesi düşüyor, kullanıcı yanlış bölüme dönüyordu. Dönüş adresi sorgu ve konumu korur. | FIXED | modules.spec.ts › AT62, AT63, AT80 |
+| GAP-006 | Ayarlar · geçersiz ad | Hata yalnız genel uyarıdaydı, alan işaretlenmiyordu. aria-invalid, alan altı hata ve odak eklendi. | FIXED | acceptance.spec.ts › AT39 |
+| GAP-007 | Panel · bozuk veya null öneri yanıtı | Bozuk yanıt bileşeni çökertebiliyordu. Yanıt doğrulanır, bileşen düzeyinde Tekrar dene gösterilir. | FIXED | acceptance.spec.ts › AT55 |

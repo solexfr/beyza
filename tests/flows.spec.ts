@@ -1,4 +1,16 @@
 import {test,expect,Page} from '@playwright/test'
+// Kayıt sınırı (IP başına dakikada 30) art arda testlerde dolarsa bildirilen süre kadar bekle.
+async function submitSignup(p:Page){
+ for(let i=0;i<3;i++){
+  await p.getByRole('button',{name:'Hesap oluştur',exact:true}).click()
+  const done=p.getByRole('button',{name:'Kodu sakladım',exact:true}),limit=p.getByRole('alert').filter({hasText:/sn\.$/})
+  await expect(done.or(limit)).toBeVisible()
+  if(await done.isVisible()){await done.click();return}
+  test.info().setTimeout(test.info().timeout+70000)
+  await p.waitForTimeout((Number((await limit.innerText()).match(/(\d+) sn/)?.[1])||10)*1000+500)
+ }
+ throw Error('Kayıt sınırı aşılmadı')
+}
 test.beforeEach(async({page})=>page.setDefaultTimeout(6500))
 const button=(p:Page,name:string)=>p.getByRole('button',{name,exact:true})
 const link=(p:Page,name:string)=>p.getByRole('link',{name,exact:true})
@@ -7,8 +19,7 @@ async function signup(p:Page){
  await p.getByLabel('Görünen ad').fill('Deneme')
  await p.getByLabel('E-posta').fill(crypto.randomUUID()+'@example.invalid')
  await p.locator('input[name=password]').fill('Test12345')
- await button(p,'Hesap oluştur').click()
- await button(p,'Kodu sakladım').click()
+ await submitSignup(p)
 }
 test('landing',async({page:p})=>{
  for(const [width,height] of [[1440,900],[768,1024],[360,800]]){

@@ -1,0 +1,14 @@
+.git
+.venv
+node_modules
+dist
+data
+.local
+test-results
+playwright-report
+.pytest_cache
+**/__pycache__
+.env
+.env.*
+work
+design

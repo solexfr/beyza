@@ -8,9 +8,9 @@ Evidence: NONE
 
 ## Kendi kontrol listem
 
-- [ ] Tüm uygulama ve zorunlu kullanıcı yolları tamamlandı
-- [ ] Tasarım ve varlık eşlemesi ile yerel doğrulama kaydı var
-- [ ] Otomatik kontroller, Ayarlar, hata dönüşleri ve PRODUCT_CHECKS.md aynı adayda tamamlandı
+- [x] Tüm uygulama ve zorunlu kullanıcı yolları tamamlandı
+- [x] Tasarım ve varlık eşlemesi ile yerel doğrulama kaydı var
+- [x] Otomatik kontroller, Ayarlar, hata dönüşleri ve PRODUCT_CHECKS.md aynı adayda tamamlandı
 - [ ] Tek aday revizyonu, başlatma ve dağıtım bilgisi sabit
 
 ## Yerel çalışma günlüğü
@@ -43,3 +43,16 @@ RESUME: git status -sb ve git log -1 ile uzlaştır. tests/test_providers.py can
 Kullanıcı örnek kabul girdilerini hazırlamamızı istedi. server/demo.py ayrı demo bazında iki eğitimci, uzman, inceleyici ve iki özgün makale oluşturur. 20 API testi geçti. 18 üye görünümü 360/768/1440 genişliklerinde açıldı. İki sekme taslak/409/vazgeç ve ayrı gelen kutusu sayaçları kontrol edildi. INVENTORY her gruba rota ve somut yerel kanıt içerir. Tam AT kapanışı halen açık.
 19.12.2026 18:17 +03 · Tüm 9 Edge testi geçti. Sunucuda tamamlanmış PATCH yanıtını düşürerek taslak ve sürüm uzlaştırmasını doğruladık. Ayarlar çakışması, iptal ve çocuklara yönelik üç davet yolunun deneme sonuçları PRODUCT_CHECKS içinde. Sonraki kontrol kalan tam AT koşullarıdır.
 Ayarlar onay penceresinin düğmeleri üst formu gönderebiliyordu. Düzeltmeden sonra iptal ve onay sıfır PATCH yaptı, Kaydet tek PATCH yaptı. Mobil klavye ile üç rotaya geri dönüş, hesaplar arası ayrım ve şifre değişimi sınandı. Üretim derlemesi, 11 Edge testi ve 22 API testi geçti. Bu koşuda isteğe bağlı canlı bağlantı testi atlandı. RESUME: AT39 ve AT43–44 dahil kalan AT koşullarını tam senaryolarıyla doğrula. Yerel kabul açık.
+
+19.12.2026 19:45 +03 · ~975 dk. WORKING. Yeni oturum (Claude). Kullanıcı commit/push'u kendisi yapacak; bu oturumda Git'e yazılmadı. Çalışma ağacı 5b6a00b + yerel değişiklikler.
+Yeni testler: tests/acceptance.spec.ts (AT39–AT58, 16 test), tests/modules.spec.ts (AT61–AT84 arayüz yolları, 8 test), tests/test_modules.py (AT61–AT83 sunucu koşulları, 14 test). Sonuç: 36 API testi (1 canlı test atlandı) ve 35 Edge testi geçti. Testlerde kayıt sınırına (IP başına 30/dk) takılınca bildirilen süre kadar beklenir.
+Düzeltmeler: GAP-004 çıkışta giriş sayfasına düşme (src/main.tsx leave/Require), GAP-005 giriş dönüşünde ?mode kaybı, GAP-006 Ayarlar alan düzeyinde doğrulama (aria-invalid, odak), GAP-007 panelde bozuk öneri yanıtı (önceki oturumdan kalan yarım iş tamamlandı).
+Docker: Dockerfile, compose.yaml, .dockerignore. `docker compose up -d --build` → http://127.0.0.1:8000, veri beyza-data biriminde, .env isteğe bağlı. Konteynerde /health, /ready, SPA, API 404 JSON ve OCR doğrulandı; BEYZA_URL=http://127.0.0.1:8000 ile 9 Edge testi konteynere karşı geçti (playwright.config.ts BEYZA_URL destekler).
+Sunucu: Kullanıcının izniyle 85.132.99.226 üzerinde /opt/beyza + systemd beyza + nginx :80 kuruldu ve iç ağda çalışıyor; VM NAT arkasında olduğu için dışarıdan erişilemiyor. Kullanıcı sunucu işini şimdilik durdurdu; altyapı sahipliği Alper'de.
+PRODUCT_CHECKS: 35 PASS, 12 NOT RUN (kısmi koşullar satırlarda yazılı), açık GAP yok. RESUME: AT59/60/65–67/70–73/78/81/84 kısmi koşullarını tamamla, sonra tools/continuity.py product ve READY değerlendirmesi.
+
+19.12.2026 20:30 +03 · ~930 dk. WORKING. Kalan 12 kısmi kontrol kapatıldı. Yeni kanıt: tests/partials.spec.ts (AT59 stüdyo yükleme + inceleme + itiraz, AT66 dokunmatik seçim, AT67 Türkçe hedef dil, AT71/AT72 sınavda ağ kesintisi + yenileme + Yeni deneme, AT81 dolu alan ve süresi geçmiş paket), tests/test_modules.py ekleri (AT65 tüm metin türleri ve video metni, AT70 LGS/TYT/AYT + kopya soru, AT73 iki kurum + rol süresi, AT78 sessize alma/engelleme).
+Son tarama (AT60): aynı çalışma ağacında 40/40 Edge testi, 43 API testi (BEYZA_LIVE_TEST=yes ile canlı sağlayıcı testi de geçti), Docker konteynerine karşı 24/24 Edge testi. Son taramada yalnız AT51 test seçicisi düzeltildi, ürün kusuru çıkmadı.
+Ortam notu: eski Codex çalışma zamanı makineden kalktı. Python 3.12 (%LOCALAPPDATA%\Programs\Python\Python312) ve Node LTS (C:\Program Files\nodejs) winget ile kuruldu, .venv yeniden oluşturuldu.
+PRODUCT_CHECKS: 47 PASS, 0 NOT RUN, Open required 0, açık GAP yok. tools/continuity.py product, Revision eşleştirilmiş bir kopyada "format OK" verdi.
+RESUME: Kullanıcı yerel değişiklikleri commit edecek. Ardından DELIVERY.md ve PRODUCT_CHECKS.md içindeki Revision alanını o commit hash'i ile aynı yap, Evidence alanına work/Hemid/PRODUCT_CHECKS.md yaz, dördüncü kutuyu işaretle, `python tools/continuity.py product` geçince Status: READY. Ortak aşama (14_KOORDINASYON) dört teslim hazır olmadan açılmaz.

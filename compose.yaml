@@ -1,0 +1,19 @@
+services:
+  beyza:
+    build: .
+    image: beyza:local
+    container_name: beyza
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      BEYZA_ORIGIN: http://127.0.0.1:8000
+      DATA_DIR: /data
+      PDF_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+    volumes:
+      - beyza-data:/data
+    restart: unless-stopped
+volumes:
+  beyza-data:

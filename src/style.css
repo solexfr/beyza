@@ -34,3 +34,5 @@ button.glass:hover:enabled{transform:translateY(-2px);background-color:#ffffff14
 .flash{min-height:clamp(295px,39vh,440px);flex-direction:column;gap:19px;background:linear-gradient(145deg,#ffffff2e,#ffffff0e 32%,#15151a57 75%,#ffffff17);border-color:#ffffff40;backdrop-filter:blur(36px) saturate(1.45) brightness(1.07);font-size:clamp(20px,2vw,32px);box-shadow:0 18px 55px #0004,inset 0 1px #ffffff2e}.flash[aria-pressed=true]{animation:flip .9s cubic-bezier(.22,.8,.25,1)}@keyframes flip{from{transform:perspective(1400px) rotateY(180deg)}}
 @media(max-width:680px){.art img:nth-child(1){top:0;left:-2%}}
 .workspace{display:grid;grid-template-columns:minmax(180px,24%) 1fr minmax(180px,24%);gap:clamp(16px,2.1vw,42px);align-items:start}.workspace>*{min-width:0}@media(max-width:960px){.workspace{grid-template-columns:1fr}.workspace>section{order:-1}}
+
+[aria-invalid=true]{border-color:#dc6363!important;box-shadow:0 0 0 2px #dc636355}.field-error{color:#dc6363}

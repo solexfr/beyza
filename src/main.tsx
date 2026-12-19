@@ -16,7 +16,7 @@ const valid=/^\/(?:(?:chat|resources|channels|courses)(?:\/[\w-]+)?|dashboard|wo
 type Intent={path:string,text?:string,key:string,until:number}
 let next:Intent|undefined
 export function pending(path:string,text?:string){next={path,text,key:id(),until:Date.now()+600000}}
-let initial:Intent|undefined
+let initial:Intent|undefined,out=false
 export function first(){const t=initial;initial=undefined;return t}
 const channel=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('beyza'):null
 export function changed(){channel?.postMessage('profile')}
@@ -28,14 +28,16 @@ function App(){
  function set(u:Account|null){
  if(read('beyza-owner')!==u?.id)save('beyza-package')
  save('beyza-owner',u?.id)
+ if(u)out=false
  account(u?.id||'');setUser(u)}
  function clear(){type('');move(null);next=initial=undefined;save('beyza-package');set(null)}
+ function leave(){out=true;clear();nav('/',{replace:true})}
  function expire(){clear();say('Oturumun sona erdi. Yeniden giriş yap.');nav('/login',{replace:true})}
  useEffect(()=>{
  let live=true
  function sync(ev?:MessageEvent){
  const mode=ev?.data
- if(mode==='logout'||mode==='login'){clear();setUser(undefined);nav('/',{replace:true})}
+ if(mode==='logout'||mode==='login'){leave();setUser(undefined)}
  api('session').then(u=>{if(live){set(u);fail(false)}},()=>{if(live&&mode!=='profile')fail(true)})
  }
  sync()
@@ -58,10 +60,10 @@ function App(){
  if(user===undefined)return <p role="status">Oturum kontrol ediliyor…</p>
  const guest=path==='/'||path==='/login'||path==='/register'
  return <Session.Provider value={{user,set,ask}}>
- <Header clear={clear}/>
+ <Header leave={leave}/>
  {flash&&<p role="alert">{flash}</p>}
  <main key={user?.id||'guest'}><Boundary key={path}>
- {user&&guest?<Navigate to={path!=="/"&&next&&next.until>Date.now()&&valid.test(next.path.split("#")[0])?next.path:"/dashboard"} replace/>:!user&&!guest?(valid.test(path)?<Require path={path}/>:<Notice error="Bu sayfa bulunamadı."/>):<Routes>
+ {user&&guest?<Navigate to={path!=="/"&&next&&next.until>Date.now()&&valid.test(next.path.split(/[?#]/)[0])?next.path:"/dashboard"} replace/>:!user&&!guest?(valid.test(path)?<Require path={path}/>:<Notice error="Bu sayfa bulunamadı."/>):<Routes>
  <Route path="/" element={<Home/>}/><Route path="/login" element={<Auth/>}/><Route path="/register" element={<Auth register/>}/>
  <Route path="/dashboard" element={<Dashboard/>}/><Route path="/courses/:id" element={<Course/>}/>
  <Route path="/settings/:tab?" element={<Settings/>}/><Route path="/resources" element={<Catalog/>}/>
@@ -74,15 +76,15 @@ function App(){
  {point&&<Capsule {...{point,draft,type,send}} close={()=>move(null)}/>}
  </Session.Provider>
 }
-function Require({path}:{path:string}){const nav=useNavigate();useEffect(()=>{pending(path+location.hash);nav('/login',{replace:true})},[]);return null}
-function Header({clear}:{clear:()=>void}){
+function Require({path}:{path:string}){const nav=useNavigate();useEffect(()=>{if(out){out=false;nav('/',{replace:true})}else{pending(path+location.search+location.hash);nav('/login',{replace:true})}},[]);return null}
+function Header({leave}:{leave:()=>void}){
  const {user,ask}=useSession(),loc=useLocation(),nav=useNavigate(),a=useAction()
  const [light,toggle]=useState(read('soru-theme')==='light'),[menu,show]=useState(false)
  const {data,reload}=useData(user?'inbox/count':'')
  useEffect(()=>{if(user)reload();window.addEventListener('inbox',reload);return ()=>window.removeEventListener('inbox',reload)},[loc.key,user])
  useEffect(()=>{document.documentElement.dataset.theme=light?'light':'dark';save('soru-theme',light?'light':'dark')},[light])
  function logout(){if(read('beyza-package')&&!confirm('Çevrimdışı paket ve varsa bekleyen ilerleme silinecek. Çıkmak istiyor musun?'))return
- a.run(async()=>{await api('auth/logout',{});clear();show(false);channel?.postMessage('logout');nav('/',{replace:true})})}
+ a.run(async()=>{await api('auth/logout',{});show(false);leave();channel?.postMessage('logout')})}
  return <header><Link className="brand" to="/" aria-label="Beyza ana sayfa">Be<span>yz</span>a</Link>
  {user&&<nav>{routes.slice(0,5).map(([p,l])=><NavLink key={p} to={'/'+p}>{l}</NavLink>)}</nav>}
  <div className="row"><button className="round" aria-label={light?'Koyu temaya geç':'Açık temaya geç'} onClick={()=>toggle(!light)}><Icon name={light?'moon':'sun'}/></button>
@@ -123,7 +125,7 @@ function Auth({register=false}){
  const {id,recovery}=await api('auth/'+(register?'register':'login'),body)
  const u=await api('session')
  if(!u||u.id!==id)throw Error('Oturum doğrulanamadı. Çerezlere izin verip yeniden giriş yap.')
- const dest=next&&next.until>Date.now()&&valid.test(next.path.split('#')[0])?next:undefined
+ const dest=next&&next.until>Date.now()&&valid.test(next.path.split(/[?#]/)[0])?next:undefined
  if(dest?.text)initial=dest
  next=dest;if(recovery){hold(u);showCode(recovery)}else finish(u)
  })

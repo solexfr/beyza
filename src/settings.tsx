@@ -6,16 +6,20 @@ import {changed} from './main'
 export function Settings(){
  const me=useMe(),{set}=useSession(),a=useAction(),{tab}=useParams()
  const [base,snapshot]=useState(me),[p,edit]=useState<Row>(me.profile),[saved,say]=useState('')
- const [conflict,compare]=useState<typeof me>()
+ const [conflict,compare]=useState<typeof me>(),[invalid,flag]=useState('')
  const dirty=JSON.stringify(base.profile)!==JSON.stringify(p)
  const block=useBlocker(dirty&&!!me)
  useBeforeUnload(e=>{if(dirty){e.preventDefault();e.returnValue=true}})
  useEffect(()=>{if(!dirty){edit(me.profile);snapshot(me)}},[me])
- function put(key:string,value:any){edit({...p,[key]:value});say('')}
- function reset(){edit(base.profile);say('');compare(undefined)}
+ function put(key:string,value:any){edit({...p,[key]:value});say('');if(key==='name')flag('')}
+ function reset(){edit(base.profile);say('');flag('');compare(undefined)}
+ function submit(){
+ const name=p.name.trim(),problem=!name?'Görünen ad boş olamaz.':name.length>60?'Görünen ad en fazla 60 karakter olabilir.':''
+ if(problem){flag(problem);say('');document.getElementById('display')?.focus();return}
+ a.run(save)
+ }
  async function save(){
  const send:Row={...p,name:p.name.trim()}
- if(!send.name){document.getElementById('display')?.focus();throw Error('Görünen ad boş olamaz.')}
  try{
  const u=await api('me/profile',{...send,rev:base.rev},'PATCH')
  edit(u.profile);snapshot(u);set(u);changed();say('Ayarların kaydedildi.')
@@ -38,8 +42,9 @@ export function Settings(){
  <strong>Beyza yanıt vermiyorsa ne yapabilirim?</strong><p>Bağlantını kontrol et. <Link to="/chat">Sohbette</Link> aynı mesajı tekrar dene veya <Link to="/resources">kataloğu aç.</Link></p>
  <strong>İlerlemem kaydedildi mi?</strong><p>Dersini yeniden aç. Tamamlandı yazısı sunucu kaydını gösterir. Bekleyen cihaz kayıtlarını <Link to="/offline">çevrimdışı alanda</Link> kontrol et.</p>
  <p>Hesabın, tercihler, plan, sınav ve katkıların sunucuda saklanır. Ders ve ölçme sohbetlerinde son mesajların, dil tercihin ve seçilen izinli alıntılar AI sağlayıcısına iletilebilir. Hassas bilgi yazma. Geçmişinden bir sohbeti seçip silebilirsin. Özel destek konuşmaları akademik önerilere katılmaz.</p></article>:
- <><form className="stack" onSubmit={e=>{e.preventDefault();a.run(save)}}><fieldset className="glass stack" disabled={a.busy}><h2>Hesabım</h2><p>E-posta ile giriş · {me.email}</p>
- <label>Görünen ad<input id="display" required maxLength={60} value={p.name} onChange={e=>put('name',e.target.value)}/></label>
+ <><form className="stack" noValidate onSubmit={e=>{e.preventDefault();submit()}}><fieldset className="glass stack" disabled={a.busy}><h2>Hesabım</h2><p>E-posta ile giriş · {me.email}</p>
+ <label>Görünen ad<input id="display" required maxLength={60} aria-invalid={!!invalid} aria-describedby={invalid?'display-error':undefined} value={p.name} onChange={e=>put('name',e.target.value)}/></label>
+ {invalid&&<small id="display-error" role="alert" className="field-error">{invalid}</small>}
  <h2>Öğrenme tercihlerim</h2><div className="grid">{pick('goal','Hedef',list)}{pick('difficulty','Zorlandığım alan',list)}{pick('level','Düzey',['',...levels])}{pick('minutes','Süre (dk)',[['0','Sınır yok'],5,8,10,15,30,60])}{pick('help','Yardım edebileceğim alan',list)}
  {pick('target','Öğrenilen dil',languages)}{pick('language','Açıklama dili',languages)}{pick('size','Yazı boyutu (%)',[100,125,150])}</div>
  <strong>Önerilerde gizlediğin konular</strong>{goals.map(([key,title])=><label key={key}><input type="checkbox" checked={p.hidden.includes(key)} onChange={e=>put('hidden',e.target.checked?[...p.hidden,key]:p.hidden.filter((k:string)=>k!==key))}/> {title}</label>)}

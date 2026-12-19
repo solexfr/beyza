@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef} from 'react'
 import {Link,useParams,useNavigate} from 'react-router-dom'
-import {useSession,useMe,Row,Icon,api,Select,useData,useAction,Confirm} from './ui'
+import {useSession,useMe,Row,Icon,api,Select,useData,useAction,Confirm,Notice} from './ui'
 import {pending} from './main'
 
 const hello='Merhaba ben Beyza, başlayalımmı?'
@@ -59,10 +59,12 @@ export function Dashboard(){
  const u=useMe(),{ask}=useSession()
  const {data:d,wait,reload}=useData('me/dashboard')
  useEffect(reload,[u.rev])
- const top=d?.picks[0]
+ const validCourse=(x:Row)=>x&&typeof x.id==='string'&&typeof x.title==='string'&&Array.isArray(x.reasons)
+ const valid=d&&Array.isArray(d.picks)&&Array.isArray(d.items)&&d.picks.every(validCourse)&&d.items.every(validCourse)
+ const top=valid?d.picks[0]:undefined
  return <><h1>Merhaba, {u.profile.name}</h1><div className="split"><section className="stack">
  <h2>Sana önerilen kurslar</h2>
- {!d?wait:<>{!top?.score&&<p>Başlangıç için seçtiklerimiz</p>}{!top&&<p>{d.items.every((x:Row)=>x.state===2)?'Tüm kursları tamamladın.':'Tercihlerine uygun bir kurs bulunamadı.'}</p>}
+ {!d?wait:!valid?<Notice error="Öneriler okunamadı." retry={reload}/>:<>{!top?.score&&<p>Başlangıç için seçtiklerimiz</p>}{!top&&<p>{d.items.length&&d.items.every((x:Row)=>x.state===2)?'Tüm kursları tamamladın.':'Tercihlerine uygun bir kurs bulunamadı.'}</p>}
  <Cards items={d.picks}/>{d.items.some((x:Row)=>x.state===1)&&<><h2>Devam et</h2><Cards items={d.items.filter((x:Row)=>x.state===1)}/></>}</>}
  <Link to="/resources">Tüm kurslar ve kaynaklar →</Link></section>
  <aside className="box stack"><h2>Beyza’nın önerileri</h2><small>Katalog önerisi</small>

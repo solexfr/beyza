@@ -28,7 +28,7 @@ export function useData<T=Row>(path:string){
  const [tick,update]=useState(0)
  const reload=useCallback(()=>update(i=>i+1),[])
  useEffect(()=>{let live=true
- if(path)api(path).then(data=>{if(live)set({path,data})},e=>{if(live)set({path,error:e.message})})
+ if(path)api(path).then(data=>{if(live)set(data==null?{path,error:'İçerik okunamadı. Tekrar dene.'}:{path,data})},e=>{if(live)set({path,error:e.message})})
  return ()=>{live=false}},[path,tick])
  const data=state.path===path?state.data:undefined
  const wait=state.path===path&&state.error?<Notice error={state.error} retry={reload}/>:<p role="status">İçerik hazırlanıyor…</p>

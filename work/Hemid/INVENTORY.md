@@ -29,3 +29,5 @@ Bu satırları gerçek repoda bulduğun yollarla doldur. Her ek rota ve önemli 
 Yeni kimlikleri UI23, UI24 şeklinde sürdür. Kişisel veri, erişim anahtarı ve ham sohbet ekleme. Kanıt, yerel test adı veya inceleme yolu olabilir.
 H00 · Başlangıçta rota, veri, form ve menü yok. Yeni kontroller uygulandıkça yukarıda işlenecek. Ek riskler: çerez engeli, eski sekmede hesap değişikliği, dosya işleme sırasında yetki kaybı.
 19.12.2026 · Hemid kararıyla canlı ders (UI17 ve AT69) kapsam dışı. Kabul edilmiş sonuç değildir.
+19.12.2026 · UI01–UI22 kanıtları tests/acceptance.spec.ts, tests/modules.spec.ts ve tests/test_modules.py ile genişletildi. Docker konteyneri (compose.yaml) aynı rotaları http://127.0.0.1:8000 üzerinden sunar.
+19.12.2026 20:30 · tests/partials.spec.ts stüdyo yükleme, inceleme kuyruğu, itiraz, dokunmatik seçim, sınav ağ kesintisi ve çevrimdışı paket hata durumlarını ekledi; 40 Edge ve 43 API testi aynı çalışma ağacında geçti.
