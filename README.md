@@ -1,0 +1,25 @@
+# Beyza
+
+Türkiye Türkçesiyle öğrenme platformu. Bu sürüm Hemid’in devam eden geliştirme çalışmasıdır.
+
+## Yerel çalıştırma
+
+Python 3.12, Node 24 ve pnpm kullanılır. Python sanal ortamını etkinleştirdikten sonra aşağıdaki komutları repo kökünde çalıştırın.
+
+```sh
+python -m pip install -r requirements.txt
+pnpm install --frozen-lockfile
+pnpm build
+python -m uvicorn server.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+Tarayıcıda http://127.0.0.1:8000 açılır. SQLite verisi ilk çalıştırmada data dizininde oluşur. AI için .env.example dosyasını .env olarak kopyalayıp kendi yetkili sağlayıcı anahtarınızı ekleyin. Özel destek için kurum izni ve görüşme içi onay gerekir.
+
+## Kontroller
+
+```sh
+python -m pytest -q
+pnpm test
+```
+
+Tarayıcı testleri Edge kullanır. Canlı sağlayıcı testi BEYZA_LIVE_TEST=yes ile ayrıca çalışır ve ücretli istek yapar. Üretim ortamının yönetimi Alper’dedir. Güncel ilerleme ve sıradaki iş [Hemid’in teslim günlüğünde](work/Hemid/DELIVERY.md) tutulur.

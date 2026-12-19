@@ -1,0 +1,38 @@
+# Secrets / local credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+# Local runtime / caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+dist/
+coverage/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db-wal
+*.db-shm
+# Local agent state, never copy login state
+.codex/
+.claude/local/
+# OS
+.DS_Store
+Thumbs.db
+data/
+test-results/
+playwright-report/
+.pnpm-store/
+.local/

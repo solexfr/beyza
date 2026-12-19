@@ -1,0 +1,146 @@
+[
+  {
+    "title": "Kesirler",
+    "summary": "Kesir, bir bütünün eş parçalarından kaçının alındığını ifade eder. Örneğin dört eş dilimin üçü 3/4 olarak yazılır.",
+    "items": [
+      [
+        "3/4 kesrinde pay neyi gösterir?",
+        "Alınan üç parçayı",
+        "Dört eş parçanın tamamını",
+        "Kalan bir parçayı"
+      ],
+      [
+        "1/5 + 2/5 kaçtır?",
+        "3/5",
+        "3/10",
+        "2/25"
+      ],
+      [
+        "Hangi kesir 1/2 ile eş değerdir?",
+        "4/8",
+        "2/3",
+        "3/8"
+      ]
+    ]
+  },
+  {
+    "title": "Fotosentez",
+    "summary": "Bitkiler fotosentez sırasında ışık enerjisini kullanarak su ve karbondioksitten şeker üretir. Bu süreçte oksijen açığa çıkar.",
+    "items": [
+      [
+        "Fotosentezin enerji kaynağı nedir?",
+        "Işık",
+        "Toprak",
+        "Oksijen"
+      ],
+      [
+        "Bitki fotosentez için havadan hangi gazı alır?",
+        "Karbondioksit",
+        "Oksijen",
+        "Azot"
+      ],
+      [
+        "Bitki hücresinde fotosentez nerede gerçekleşir?",
+        "Kloroplastta",
+        "Çekirdekte",
+        "Ribozomda"
+      ]
+    ]
+  },
+  {
+    "title": "Matematik",
+    "summary": "Bir denklemi çözerken eşitliğin iki tarafına da aynı işlemi uygulayarak bilinmeyeni yalnız bırakırız. Bulduğumuz değeri yerine yazarak sonucu kontrol edebiliriz.",
+    "items": [
+      [
+        "x + 7 = 15 ise x kaçtır?",
+        "8",
+        "22",
+        "7"
+      ],
+      [
+        "3x = 18 denkleminde x nasıl yalnız bırakılır?",
+        "İki tarafı 3’e bölerek",
+        "İki taraftan 3 çıkararak",
+        "İki tarafı 3 ile çarparak"
+      ],
+      [
+        "2x − 4 = 10 ise x kaçtır?",
+        "7",
+        "3",
+        "14"
+      ]
+    ]
+  },
+  {
+    "title": "Hücre",
+    "summary": "Hücre canlıların temel yapı birimidir. Hücre zarı madde alışverişini düzenler. Ökaryot hücrelerde çekirdek, kalıtsal bilginin büyük kısmını taşır.",
+    "items": [
+      [
+        "Hücreye madde giriş çıkışını ne düzenler?",
+        "Hücre zarı",
+        "Ribozom",
+        "Çekirdek"
+      ],
+      [
+        "Protein sentezi nerede gerçekleşir?",
+        "Ribozomda",
+        "Kofulda",
+        "Hücre duvarında"
+      ],
+      [
+        "Mitoz ve sitoplazma bölünmesi sonunda kaç hücre oluşur?",
+        "2",
+        "4",
+        "8"
+      ]
+    ]
+  },
+  {
+    "title": "Gezegenler",
+    "summary": "Güneş Sistemi, Güneş ve onun çevresinde dolanan gök cisimlerinden oluşur. Sekiz gezegenden Güneş’e en yakın olanı Merkür, en uzak olanı Neptün’dür.",
+    "items": [
+      [
+        "Güneş’e en yakın gezegen hangisidir?",
+        "Merkür",
+        "Venüs",
+        "Mars"
+      ],
+      [
+        "Güneş Sistemi’nin en büyük gezegeni hangisidir?",
+        "Jüpiter",
+        "Satürn",
+        "Dünya"
+      ],
+      [
+        "Dünya’nın doğal uydusu hangisidir?",
+        "Ay",
+        "Güneş",
+        "Venüs"
+      ]
+    ]
+  },
+  {
+    "title": "Osmanlı",
+    "summary": "Osmanlı Beyliği, Osman Bey döneminde Anadolu’nun kuzeybatısında ortaya çıktı. Bursa ve Edirne’den sonra İstanbul, 1453’teki fetihle devletin merkezi oldu.",
+    "items": [
+      [
+        "Osmanlı Beyliği adını kimden alır?",
+        "Osman Bey",
+        "Orhan Bey",
+        "Yıldırım Bayezid"
+      ],
+      [
+        "İstanbul hangi yıl fethedildi?",
+        "1453",
+        "1071",
+        "1517"
+      ],
+      [
+        "İstanbul’u fetheden padişah kimdir?",
+        "II. Mehmet",
+        "II. Murat",
+        "I. Selim"
+      ]
+    ]
+  }
+]
