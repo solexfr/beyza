@@ -1,3 +1,4 @@
+import logging
 from typing import Literal
 from fastapi import APIRouter
 from pydantic import Field
@@ -13,7 +14,7 @@ instructions={
 "LEVEL":"Tek kısa soru sor. İki bağımsız örnek olmadan düzey belirleme. Çelişkide başka örnek sor. Kullanıcıya zorunlu ölçüm dayatma.",
 "STUDY":"Soruyu anlaşılır biçimde açıkla. Küçük bir örnek ve kontrol sorusu ver. Kaynak parçaları varsa yalnız bu kanıtlara dayan. Doğrulanamayan yanıtta refs boş kalsın. Atıflara yalnız ilgili sayfa numaralarını ekle.",
 "SUPPORT":"Sosyal destek, motivasyon veya kariyer konusunda empatik ve kısa yanıt ver. Tanı, tedavi veya puan verme. Mesleğe karar verme. Kariyer için iki farklı alan ve küçük bir proje öner. Konuşmayı akademik profile bağlama."}
-safety="Sen Beyza, öğrenme rehberisin. Kullanıcının seçtiği açıklama dilinde yaz. Kimlik ve iletişim bilgisi isteme. İşlem yaptığını iddia etme. Verilen dersler dışında bağlantı veya kimlik önerme. JSON alanları answer (düz metin), course (isteğe bağlı verilen kurs kimliği), refs (tam sayı listesi). "
+safety='Sen Beyza, öğrenme rehberisin. Kullanıcının seçtiği açıklama dilinde yaz. Kimlik ve iletişim bilgisi isteme. İşlem yaptığını iddia etme. Verilen dersler dışında bağlantı veya kimlik önerme. Şu JSON anahtarlarını aynen kullan, adlarını çevirme: {"answer":"Türkçe açıklama","course":null,"refs":[2]}. refs yalnızca verilen kanıtta yer alan sayfa numaralarını içersin. '
 emergency="Şu anda acil bir tehlike varsa Türkiye’de 112’yi ara. Güvendiğin bir yetişkinden hemen yardım iste. Bu kutu acil yardım hattı değildir."
 unverified="Bu bilgiyi seçtiğin kaynakta doğrulayamadım."
 
@@ -125,7 +126,12 @@ def chat(a:Turn,r:Request):
         if private and (not a.consent or os.getenv("SUPPORT_AI")!="true"):
             result={"local":True,"text":"Bu özel alanda dış AI kapalı. İstersen seni en çok zorlayan kısmı yazıp rehberlik görüşmesi isteyebilirsin."}
         else:result=completion(a,payload)
-    except Exception: result=None
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "AI turn failed provider=%s exception=%s http_status=%s",
+            a.model, type(exc).__name__, getattr(getattr(exc, "response", None), "status_code", None),
+        )
+        result=None
     state="done" if result else "error"
     with db(True) as c:
         check(member(c,r)["id"]==me)

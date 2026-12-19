@@ -25,7 +25,7 @@ def generate(system,payload,provider=None):
     response=httpx.post(url,headers=headers,json=data,timeout=28,trust_env=False)
     response.raise_for_status()
     obj=response.json()
-    raw=next(part["text"] for item in obj["output"] if item["type"]=="message" for part in item["content"] if part["type"]=="output_text") if provider=="openai" else obj["content"][0]["text"]
+    raw=next(part["text"] for item in obj["output"] if item["type"]=="message" for part in item["content"] if part["type"]=="output_text") if provider=="openai" else "".join(block["text"] for block in obj["content"] if block.get("type")=="text")
     value=json.loads(raw.strip().removeprefix("```json").removesuffix("```"))
     if not isinstance(value,dict) or re.search(r"https?://|www\.|<\w",raw,re.I): raise ValueError("output")
     return value
