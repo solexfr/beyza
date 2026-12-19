@@ -3,7 +3,9 @@
 Run: Beyza-R9-01
 Revision: 5b6a00b + yerel değişiklikler (commit edilmedi, 19.12.2026 20:30 +03)
 Inventory: work/Hemid/INVENTORY.md
-Open required: 0
+Open required: 1
+
+> 19.12.2026 21:45 +03 · Kullanıcı talebiyle eski arayüz kaldırıldı (yedek: legacy/ui-v1, işlev listesi: UI_FUNKSIONALLIQ.md). Aşağıdaki PASS sonuçları eski arayüz (UI v1) ve aynı API için geçerlidir. Arayüze bağlı satırlar yeni arayüzde yeniden doğrulanmalı; bu yüzden Open required 1. API testleri (tests/*.py) güncel ağaçta geçiyor.
 
 Adayın gerçek sürümünü DELIVERY.md ile eşleştir. Inventory alanına kendi ekran ve kontrol envanterinin sabit yolunu yaz. Sonuçlar NOT RUN, FAIL veya PASS olabilir. Her denemede gerçek sonucu ve kanıtı gir. Open required alanına keşfettiğin çözülmemiş zorunlu eksik sayısını yaz. Kayıtların hepsi kanıtlandıysa ve açık zorunlu iş sıfırsa yerel kontrol kapanır. Bu kayıtlar QA kabulü vermez.
 

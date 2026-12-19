@@ -32,3 +32,5 @@ CREATE TABLE IF NOT EXISTS corrections(item TEXT PRIMARY KEY,answer INTEGER,reas
 CREATE TABLE IF NOT EXISTS recovery(owner TEXT PRIMARY KEY REFERENCES users,code TEXT,expires INTEGER);
 CREATE TABLE IF NOT EXISTS sync(id TEXT PRIMARY KEY,owner TEXT,resource TEXT,created INTEGER);
 CREATE TABLE IF NOT EXISTS activities(id TEXT PRIMARY KEY,owner TEXT,fingerprint TEXT,task TEXT,items TEXT,answers TEXT,expires INTEGER);
+CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY,owner TEXT REFERENCES users,kind TEXT,title TEXT,body TEXT,url TEXT,created INTEGER);
+CREATE INDEX IF NOT EXISTS sources_owner ON sources(owner,created);

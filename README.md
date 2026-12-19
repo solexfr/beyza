@@ -2,6 +2,8 @@
 
 Türkiye Türkçesiyle öğrenme platformu. Bu sürüm Hemid’in devam eden geliştirme çalışmasıdır.
 
+> Arayüz yeniden yazılıyor. Şu an `src/` yalnız geçici bir yer tutucu; eski arayüz [legacy/ui-v1](legacy/ui-v1/) içinde, korunması gereken tüm işlevler [UI_FUNKSIONALLIQ.md](UI_FUNKSIONALLIQ.md) listesinde. API değişmedi. Eski tarayıcı testleri `legacy/ui-v1/tests/` içinde bekliyor.
+
 ## Docker ile çalıştırma
 
 En kolay yol: `docker compose up -d --build`, ardından http://127.0.0.1:8000. Ayrıntılar, AI anahtarları, port ve örnek hesaplar için [DOCKER.md](DOCKER.md).

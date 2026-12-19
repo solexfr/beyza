@@ -184,6 +184,8 @@ from . import chat
 app.include_router(chat.router)
 from . import resources
 app.include_router(resources.router)
+from . import sources
+app.include_router(sources.router)
 
 @app.get("/{path:path}")
 def spa(path:str):

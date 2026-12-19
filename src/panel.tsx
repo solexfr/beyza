@@ -1,0 +1,322 @@
+// Beyza sohbeti. ChatView hem yan panelde (ekranın sağ %35'i) hem ana panelin ortasında kullanılır.
+// Gerçek sohbet, canlı akışla: POST /api/chat/stream (NDJSON), geçmiş: GET /api/me/threads, GET /api/threads/{id}.
+import {useCallback, useEffect, useRef, useState} from 'react'
+import {Link, useLocation, useNavigate} from 'react-router-dom'
+import {api, read, save, stream} from './api'
+import {useSession} from './session'
+import {Wordmark} from './landing'
+import {BeyzaIntro} from './intro'
+import {useLang} from './prefs'
+import {ACCEPT, uploadSource} from './uploads'
+import * as I from './icons'
+
+type Mode = 'STUDY' | 'LEVEL' | 'SUPPORT'
+type Model = 'openai' | 'anthropic'
+type Depth = 'Kısa' | 'Orta' | 'Ayrıntılı'
+type Answer = {text: string, course?: string, refs?: number[], local?: boolean, urgent?: boolean} | null
+type Row = {id: string, text: string, state: 'pending' | 'done' | 'error' | 'removed', answer: Answer, problem?: string, live?: string, animate?: boolean}
+
+// Yanıt modları. Arayüz aynı sohbet olarak kalır; mod yalnız Beyza'nın yanıt verme biçimini (sunucudaki sistem
+// talimatını, server/chat.py MODES) değiştirir ve sohbetle birlikte saklanır. Yeni mod eklemek için iki listeye de ekle.
+type ModeInfo = {key: Mode, label: string, hint: string, Icon: (p: {size?: number}) => React.JSX.Element}
+export const modeList: ModeInfo[] = [
+  {key: 'LEVEL', label: 'Seviye ölçme', hint: 'Farklı soru türleriyle bir konudaki seviyeni ölçer.', Icon: I.Gauge},
+  {key: 'SUPPORT', label: 'Psikolojik, sosyal destek ve kariyer', hint: 'Duygular, ilişkiler, motivasyon ve kariyer planı için destek.', Icon: I.Heart},
+  {key: 'STUDY', label: 'Eğitim desteği', hint: 'Okul dersleri ve diğer alanlarda konu anlatımı ve ödev yardımı.', Icon: I.Book},
+]
+export const modes: [Mode, string][] = modeList.map(m => [m.key, m.label])
+const models: [Model, string][] = [['anthropic', 'Sonnet 5.5'], ['openai', 'GPT-6.2 Sol']]
+const depths: Depth[] = ['Kısa', 'Orta', 'Ayrıntılı']
+const KEY = 'beyza-panel'
+
+export type ChatCfg = {owner: string, mode: Mode, model: Model, depth: Depth, thread: string}
+function load(owner: string): ChatCfg {
+  const base: ChatCfg = {owner, mode: 'STUDY', model: 'anthropic', depth: 'Orta', thread: ''}
+  try { const v = JSON.parse(read(KEY) || '{}'); return v.owner === owner ? {...base, ...v} : {...base, model: v.model || base.model, depth: v.depth || base.depth} } catch { return base }
+}
+
+// Geçerli sohbet ayarları (tür, model, düzey, açık görüşme). Hesaba bağlı olarak saklanır.
+export function useChat() {
+  const {user} = useSession(), owner = user ? user.id : ''
+  const [cfg, setCfg] = useState<ChatCfg>(() => load(owner))
+  useEffect(() => { setCfg(load(owner)) }, [owner])
+  const update = useCallback((v: Partial<ChatCfg>) => setCfg(c => { const n = {...c, ...v}; save(KEY, JSON.stringify(n)); return n }), [])
+  return {cfg, update}
+}
+
+type ViewProps = {cfg: ChatCfg, update: (v: Partial<ChatCfg>) => void, close?: () => void, notes?: string[], onSaved?: () => void, historyMenu?: boolean, onLeave?: () => void}
+
+export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu = true, onLeave}: ViewProps) {
+  const {user} = useSession(), loc = useLocation(), nav = useNavigate()
+  const owner = user ? user.id : ''
+  const [rows, setRows] = useState<Row[]>([])
+  const [text, setText] = useState(() => sessionStorage.getItem('beyza-draft') || '')
+  const [menu, setMenu] = useState<'' | 'plus' | 'model' | 'history'>('')
+  const [history, setHistory] = useState<{id: string, title: string}[] | null>(null)
+  const [consent, setConsent] = useState(false)
+  const [note, setNote] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [listening, setListening] = useState(false)
+  const input = useRef<HTMLTextAreaElement>(null), list = useRef<HTMLDivElement>(null), rec = useRef<any>(null)
+  const local = useRef('') // bu görünümde yeni açılan görüşme: sunucudan yeniden yüklenmez
+  const thread = useRef(cfg.thread); thread.current = cfg.thread
+  const busy = rows.some(r => r.state === 'pending')
+  const [lang] = useLang()
+  // Sohbete eklenen dosyalar: kişisel kaynak olur, bu sohbetteki mesajlarla modele gider.
+  const [files, setFiles] = useState<{key: string, name: string, id?: string, error?: string}[]>([])
+  const picker = useRef<HTMLInputElement>(null)
+  const [pick, setPick] = useState(0) // eğik çizgi komut listesinde seçili satır
+  const reading = files.some(x => !x.id && !x.error)
+
+  // Açık görüşme değişince satırları yükle (yeni sohbette temizle).
+  useEffect(() => {
+    if (cfg.thread && cfg.thread === local.current) return
+    local.current = ''
+    setRows([]); setNote('')
+    if (!owner || !cfg.thread) return
+    let live = true
+    setLoading(true)
+    api('threads/' + encodeURIComponent(cfg.thread))
+      .then(d => { if (live) setRows(d.rows.map((x: Row) => x.state === 'pending' ? {...x, state: 'error', problem: 'Yanıt yarıda kaldı. Tekrar deneyebilirsin.'} : x)) })
+      .catch(() => { if (live) update({thread: ''}) })
+      .finally(() => live && setLoading(false))
+    return () => { live = false }
+  }, [owner, cfg.thread])
+
+  useEffect(() => { input.current?.focus() }, [cfg.thread])
+  useEffect(() => { list.current?.scrollTo({top: list.current.scrollHeight}) }, [rows])
+  useEffect(() => { try { sessionStorage.setItem('beyza-draft', text) } catch {} }, [text])
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (menu) setMenu(''); else close?.() } }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [menu, close])
+  useEffect(() => () => rec.current?.abort?.(), [])
+  // Açık menü dışına tıklanınca kapanır.
+  useEffect(() => {
+    if (!menu) return
+    const out = (e: MouseEvent) => { if (!(e.target as Element).closest?.('.bp-pop')) setMenu('') }
+    document.addEventListener('mousedown', out)
+    return () => document.removeEventListener('mousedown', out)
+  }, [menu])
+
+  async function ask(row: Row, retry: boolean) {
+    const from = thread.current
+    // Yanıt beklenirken başka bir görüşmeye geçilirse bu görüşmenin kimliği ekrana geri yazılmaz.
+    const adopt = (id: string) => { if (id && thread.current === from && id !== from) { local.current = id; thread.current = id; update({thread: id}) } }
+    setRows(rs => [...rs.filter(r => r.id !== row.id), {...row, state: 'pending', problem: undefined, live: undefined}])
+    try {
+      const used = [...new Set([...notes, ...files.filter(x => x.id).map(x => x.id!)])].slice(-8)
+      const r = await stream('chat/stream', {id: row.id, text: row.text, mode: cfg.mode, model: cfg.model, depth: cfg.depth, language: lang, consent, thread: from, retry, notes: used},
+        part => setRows(rs => rs.map(x => x.id === row.id ? {...x, live: (x.live || '') + part, animate: true} : x)),
+        ev => { adopt(ev.thread); onSaved?.() })
+      adopt(r.thread)
+      const state = r.state === 'pending' ? 'error' : r.state // aynı mesaj başka sekmede hâlâ hazırlanıyor
+      setRows(rs => rs.map(x => x.id === row.id ? {...x, state, answer: r.answer, live: undefined, problem: r.state === 'error' ? 'Yanıt alınamadı. Tekrar deneyebilirsin.' : r.state === 'pending' ? 'Yanıt hâlâ hazırlanıyor. Biraz sonra tekrar dene.' : undefined} : x))
+      setHistory(null); onSaved?.()
+    } catch (e) {
+      setRows(rs => rs.map(x => x.id === row.id ? {...x, state: 'error', live: undefined, problem: (e as Error).message} : x))
+    }
+  }
+
+  function send(e?: React.FormEvent) {
+    e?.preventDefault()
+    const t = text.trim()
+    if (!t || busy) return
+    if (t.startsWith('/')) { const c = matches[pick] || commands.find(x => x.cmd === t.split(/\s/)[0].toLocaleLowerCase('tr-TR')); if (c) { run(c); return } }
+    if (reading) { setNote('Dosya okunuyor. Bitince gönderebilirsin.'); return }
+    if (!user) { try { sessionStorage.setItem('beyza-panel-reopen', '1') } catch {} onLeave?.(); nav('/login', {state: {from: loc.pathname + loc.hash}}); return }
+    if (t.length > 2000) { setNote('Mesajın 2000 karakteri geçmemeli. Kısaltıp tekrar gönder.'); return }
+    setNote(''); setText('')
+    ask({id: crypto.randomUUID(), text: t, state: 'pending', answer: null}, false)
+  }
+
+  function fresh(mode = cfg.mode) {
+    update({thread: '', mode}); setRows([]); setMenu(''); setNote(''); setFiles([]); input.current?.focus()
+  }
+
+  async function attach(list: FileList | File[]) {
+    setMenu('')
+    if (!user) { setNote('Dosya eklemek için giriş yapmalısın.'); return }
+    for (const f of Array.from(list).slice(0, 8)) {
+      const key = crypto.randomUUID()
+      setFiles(x => [...x, {key, name: f.name}])
+      try { const s = await uploadSource(f); setFiles(x => x.map(y => y.key === key ? {...y, id: s.id} : y)) }
+      catch (e) { setFiles(x => x.map(y => y.key === key ? {...y, error: (e as Error).message} : y)) }
+    }
+    input.current?.focus()
+  }
+  function choose() { if (!user) { setNote('Dosya eklemek için giriş yapmalısın.'); setMenu(''); return } setMenu(''); picker.current?.click() }
+
+  // Eğik çizgi komutları: mesaj kutusuna "/" yazınca açılır, ok tuşları ve Enter ile seçilir.
+  type Command = {cmd: string, label: string, act: () => void}
+  const commands: Command[] = [
+    ...modeList.map(m => ({cmd: '/' + ({LEVEL: 'seviye', SUPPORT: 'destek', STUDY: 'egitim'} as const)[m.key], label: m.label + ' moduna geç', act: () => switchMode(m.key)})),
+    ...depths.map(d => ({cmd: '/' + d.toLocaleLowerCase('tr-TR').replace('ı', 'i'), label: 'Yanıt düzeyi: ' + d, act: () => update({depth: d})})),
+    ...models.map(([k, label]) => ({cmd: '/' + (k === 'anthropic' ? 'sonnet' : 'gpt'), label: 'Model: ' + label, act: () => update({model: k})})),
+    {cmd: '/dosya', label: 'Dosya veya fotoğraf ekle', act: choose},
+    {cmd: '/yeni', label: 'Yeni sohbet başlat', act: () => fresh()},
+  ]
+  const slash = text.startsWith('/') && !/\s/.test(text.trim()) ? text.trim().toLocaleLowerCase('tr-TR') : null
+  const matches = slash === null ? [] : commands.filter(c => c.cmd.startsWith(slash) || c.label.toLocaleLowerCase('tr-TR').includes(slash.slice(1)))
+  useEffect(() => setPick(0), [slash])
+  function run(c: Command) { setText(''); setMenu(''); c.act(); setNote(c.label + '.'); input.current?.focus() }
+
+  // Ctrl+U (Mac: Cmd+U): dosya veya fotoğraf ekle.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'u') { e.preventDefault(); choose() } }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  })
+
+  function openPlus() { setMenu(menu === 'plus' ? '' : 'plus') }
+  async function openHistory() {
+    setMenu(menu === 'history' ? '' : 'history')
+    if (user) { try { setHistory(await api('me/threads')) } catch { setHistory([]) } }
+  }
+
+  function speak() {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SR) { setNote('Tarayıcın sesli yazmayı desteklemiyor. Mesajını klavyeyle yazabilirsin.'); return }
+    if (listening) { rec.current?.stop(); return }
+    const r = new SR(); rec.current = r
+    r.lang = 'tr-TR'; r.interimResults = false; r.continuous = false
+    r.onresult = (ev: any) => { const said = Array.from(ev.results).map((x: any) => x[0].transcript).join(' '); setText(v => (v ? v + ' ' : '') + said) }
+    r.onerror = (ev: any) => setNote(ev.error === 'not-allowed' ? 'Mikrofon izni verilmedi. Tarayıcı ayarlarından izin verip tekrar dene.' : 'Ses anlaşılamadı. Tekrar dene.')
+    r.onend = () => { setListening(false); input.current?.focus() }
+    setNote(''); setListening(true); r.start()
+  }
+
+  const modelName = models.find(m => m[0] === cfg.model)![1]
+  const empty = rows.length === 0 && !loading
+
+  // Mod değişince açık sohbet doluysa yeni sohbet başlar (her sohbetin tek modu vardır).
+  function switchMode(k: Mode) {
+    if (k === cfg.mode) return
+    setHistory(null); setConsent(false)
+    if (rows.length || cfg.thread) fresh(k); else update({mode: k})
+  }
+
+  return <div className="chat-view">
+    {historyMenu && user && <div className="bp-pop bp-history">
+      <button type="button" className="ghost-icon" aria-label="Geçmiş sohbetler" title="Geçmiş sohbetler" aria-haspopup="menu" aria-expanded={menu === 'history'} onClick={openHistory}><I.Bubble size={20} /></button>
+      {menu === 'history' && <div className="bp-menu left down" role="menu" aria-label="Geçmiş sohbetler">
+        <button type="button" role="menuitem" onClick={() => fresh()}>+ Yeni sohbet</button>
+        <p className="bp-menu-title">Geçmiş sohbetler</p>
+        {history === null && <p className="bp-menu-note">Yükleniyor…</p>}
+        {history && history.length === 0 && <p className="bp-menu-note">Kayıtlı sohbet yok.</p>}
+        {history && history.slice(0, 12).map(h => <button key={h.id} type="button" role="menuitem" aria-current={cfg.thread === h.id ? 'true' : undefined} onClick={() => { setMenu(''); update({thread: h.id, ...((h as any).mode ? {mode: (h as any).mode} : {})}) }}>{h.title}</button>)}
+      </div>}
+    </div>}
+    {user && <div className="mode-switch" role="radiogroup" aria-label="Yanıt modu">
+      {modeList.map(m => <button key={m.key} type="button" role="radio" aria-checked={cfg.mode === m.key} className={'mode-btn' + (cfg.mode === m.key ? ' on' : '')} aria-label={m.label + '. ' + m.hint} data-tip={m.label} disabled={busy} onClick={() => switchMode(m.key)}><m.Icon /></button>)}
+    </div>}
+    <div className="bp-body" ref={list}>
+      {loading && <p className="bp-status" role="status">Sohbet yükleniyor…</p>}
+      {empty && <div className="bp-welcome">
+        {user
+          ? <BeyzaIntro title="Hoş geldiniz!" />
+          : <>
+            <p className="bp-mark"><Wordmark /></p>
+            <h2 className="bp-guest">Beyza'yı kullanmak için giriş yapmanız gerekli</h2>
+            <p className="bp-guest-links"><Link className="btn btn-outline-dark" to="/login" state={{from: loc.pathname}} onClick={onLeave}>Giriş yap</Link><Link className="btn btn-red" to="/register" onClick={onLeave}>Kaydol</Link></p>
+          </>}
+        {user && <p className="bp-mode">{modeList.find(m => m.key === cfg.mode)!.label} modu</p>}
+      </div>}
+      {rows.map(r => <div key={r.id} className="bp-turn">
+        <p className="bp-user">{r.text}</p>
+        {r.state === 'pending' && !r.live && <p className="bp-status" role="status">Beyza düşünüyor…</p>}
+        {r.state === 'removed' && <p className="bp-answer muted">Erişim kaldırıldı.</p>}
+        {/* Akan ve biten yanıt aynı öğede kalır; böylece akış bitince sözcükler yeniden canlanmaz. */}
+        {(r.state === 'pending' && r.live || r.state === 'done' && r.answer) && <div className={'bp-answer' + (r.answer?.urgent ? ' urgent' : '')} role={r.answer?.urgent ? 'alert' : undefined} aria-busy={r.state === 'pending'}>
+          <Words text={r.state === 'pending' ? r.live! : r.answer!.text} live={r.state === 'pending'} animate={r.animate} />
+          {r.state === 'done' && r.answer?.refs && r.answer.refs.length > 0 && <p className="bp-refs">Kaynak sayfa: {r.answer.refs.join(', ')}</p>}
+          {r.state === 'done' && r.answer?.course && <Link className="text-link" to={'/courses/' + encodeURIComponent(r.answer.course)}>Önerilen derse git</Link>}
+        </div>}
+        {r.state === 'error' && <div className="bp-error" role="alert">
+          <span>{r.problem || 'Yanıt alınamadı.'}</span>
+          <button type="button" className="text-link" onClick={() => ask(r, true)}>Tekrar dene</button>
+        </div>}
+      </div>)}
+    </div>
+
+    <form className="bp-compose" onSubmit={send}>
+      {note && <p className="bp-note" role="alert">{note}</p>}
+      {user && notes.length > 0 && <p className="bp-using">{notes.length} kaynak bu sohbette kullanılıyor</p>}
+      {cfg.mode === 'SUPPORT' && user && <label className="bp-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> Bu görüşmede mesajımı seçtiğim dış yapay zekâ sağlayıcısına göndermeyi kabul ediyorum.</label>}
+      {matches.length > 0 && <div className="slash-menu" role="listbox" id="bp-slash" aria-label="Eğik çizgi komutları">
+        {matches.map((c, i) => <button key={c.cmd} type="button" role="option" id={'bp-cmd-' + i} aria-selected={i === pick} className={i === pick ? 'on' : ''} onMouseEnter={() => setPick(i)} onClick={() => run(c)}><code>{c.cmd}</code><span>{c.label}</span></button>)}
+      </div>}
+      <div className="bp-box">
+        {files.length > 0 && <ul className="bp-files" aria-label="Eklenen dosyalar">
+          {files.map(x => <li key={x.key} className={x.error ? 'bad' : ''}>
+            <I.Doc size={15} /><span className="name">{x.name}</span>
+            <span className="state" role={x.error ? 'alert' : 'status'}>{x.error || (x.id ? 'Eklendi' : 'Okunuyor…')}</span>
+            <button type="button" aria-label={x.name + ' dosyasını kaldır'} onClick={() => setFiles(f => f.filter(y => y.key !== x.key))}><I.Close /></button>
+          </li>)}
+        </ul>}
+        <label htmlFor="bp-text" className="sr-only">Mesajın</label>
+        <textarea id="bp-text" ref={input} rows={1} value={text} placeholder="Bugün size nasıl yardımcı olabilirim?" maxLength={4000}
+          role={matches.length ? 'combobox' : undefined} aria-expanded={matches.length ? true : undefined} aria-controls={matches.length ? 'bp-slash' : undefined} aria-activedescendant={matches.length ? 'bp-cmd-' + pick : undefined}
+          onChange={e => { setText(e.target.value); if (note) setNote('') }}
+          onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); attach(e.clipboardData.files) } }}
+          onKeyDown={e => {
+            if (matches.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setPick(p => (p + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length); return }
+            if (matches.length && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setText(''); return }
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() }
+          }} />
+        <input ref={picker} type="file" hidden multiple accept={ACCEPT} onChange={e => { if (e.target.files) attach(e.target.files); e.target.value = '' }} />
+        <div className="bp-tools">
+          <div className="bp-pop">
+            <button type="button" className="bp-plus" aria-label="Ekle ve komutlar" aria-haspopup="menu" aria-expanded={menu === 'plus'} onClick={openPlus}><I.Plus /></button>
+            {menu === 'plus' && <div className="plus-menu" role="menu" aria-label="Ekle"
+              onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]')]; const i = items.indexOf(document.activeElement as HTMLElement); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus() } }}>
+              <button type="button" role="menuitem" autoFocus onClick={choose}><I.Clip /><span>Dosya veya fotoğraf ekle</span><kbd>Ctrl+U</kbd></button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(''); setText('/'); input.current?.focus() }}><I.Slash /><span>Eğik çizgi komutları</span></button>
+            </div>}
+          </div>
+          <span className="bp-grow" />
+          <div className="bp-pop">
+            <button type="button" className="bp-model" aria-label={'Model ve yanıt düzeyi: ' + modelName + ', ' + cfg.depth} aria-expanded={menu === 'model'} onClick={() => setMenu(menu === 'model' ? '' : 'model')}>
+              {modelName} <span>{cfg.depth}</span>
+            </button>
+            {menu === 'model' && <div className="bp-menu right" role="menu">
+              <p className="bp-menu-title">Model</p>
+              {models.map(([k, label]) => <button key={k} type="button" role="menuitemradio" aria-checked={cfg.model === k} onClick={() => update({model: k})}>{label}{cfg.model === k && <span aria-hidden="true"> ✓</span>}</button>)}
+              <p className="bp-menu-title">Yanıt düzeyi</p>
+              {depths.map(d => <button key={d} type="button" role="menuitemradio" aria-checked={cfg.depth === d} onClick={() => { update({depth: d}); setMenu('') }}>{d}{cfg.depth === d && <span aria-hidden="true"> ✓</span>}</button>)}
+            </div>}
+          </div>
+          {text.trim()
+            ? <button type="submit" className="bp-icon bp-send" aria-label="Gönder" disabled={busy}><I.Send /></button>
+            : <button type="button" className={'bp-icon' + (listening ? ' on' : '')} aria-label={listening ? 'Dinlemeyi durdur' : 'Sesle yaz'} aria-pressed={listening} onClick={speak}><I.Mic /></button>}
+        </div>
+      </div>
+    </form>
+  </div>
+}
+
+// Yan panel: ekranın sağ %35'i, sayfa sola daralır.
+export function BeyzaPanel({close}: {close: () => void}) {
+  const {cfg, update} = useChat()
+  useEffect(() => { document.documentElement.classList.add('panel-open'); return () => document.documentElement.classList.remove('panel-open') }, [])
+  return <aside id="yan-panel" className="beyza-panel" aria-label="Beyza asistan paneli">
+    <div className="bp-top">
+      <button type="button" className="bp-icon" aria-label="Yan paneli kapat" title="Paneli kapat" onClick={close}><I.PanelLeft /></button>
+      {cfg.thread && <button type="button" className="bp-new" onClick={() => update({thread: ''})}>Yeni sohbet</button>}
+    </div>
+    <ChatView cfg={cfg} update={update} close={close} onLeave={close} />
+  </aside>
+}
+
+// Yanıt metni sözcük sözcük. Akış sırasında yalnız tamamlanmış sözcükler gösterilir; her yeni sözcük
+// bulanıklıktan netleşip belirerek gelir (style.css .w). Anahtarlar sabit olduğundan eski sözcükler yeniden oynamaz.
+function Words({text, live = false, animate = live}: {text: string, live?: boolean, animate?: boolean}) {
+  const paras = text.replace(/\r/g, '').split(/\n+/)
+  let shown = paras
+  if (live) {
+    const last = paras[paras.length - 1], cut = last.search(/\S+$/)
+    shown = [...paras.slice(0, -1), cut < 0 ? last : last.slice(0, cut)]
+  }
+  return <>{shown.map((p, pi) => p.trim() || !live ? <p key={pi}>{p.split(/(\s+)/).map((w, wi) => /^\s+$/.test(w) || !w ? w : animate ? <span key={wi} className="w">{w}</span> : w)}</p> : null)}</>
+}

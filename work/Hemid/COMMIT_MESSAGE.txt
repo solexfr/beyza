@@ -1,49 +1,91 @@
-Close AT37–AT84 developer checks, fix sign-out and return-path bugs, add Docker
+New UI: landing, login, side panel, streaming chat, dashboard with sources; old UI in legacy/ui-v1; Docker
 
-Vəziyyət (19.12.2026 20:30 +03, Hemid / R9, növbəti agent üçün):
+Vəziyyət (20.12.2026 03:40 +03, Hemid / R9, növbəti agent üçün):
 
-Edilənlər
-- Testlər:
-  - tests/acceptance.spec.ts (AT39–AT58), tests/modules.spec.ts (AT61–AT84
-    arayüz yolları), tests/partials.spec.ts (AT59, AT66, AT67, AT71/72, AT81).
-  - tests/test_modules.py (AT61–AT83 server şərtləri, AT65/70/73/78 əlavələri).
-  - Nəticə: 40/40 Edge testi, 43 API testi; BEYZA_LIVE_TEST=yes ilə canlı
-    provayder testi də keçir. Docker konteynerinə qarşı 24/24 Edge testi keçir.
-- Düzəlişlər (work/Hemid/PRODUCT_CHECKS.md, GAP-004..007, hamısı FIXED):
-  - GAP-004: çıxışdan sonra istifadəçi ana səhifə yerinə girişə düşürdü
-    (src/main.tsx: leave/Require).
-  - GAP-005: qonaq /chat?mode=SUPPORT|LEVEL girişdən sonra ?mode itirirdi.
-  - GAP-006: Ayarlarda ad səhv olanda sahə işarələnmirdi (aria-invalid, fokus).
-  - GAP-007: paneldə pozuq/null tövsiyə cavabı komponenti çökdürə bilərdi.
+ƏSAS: İstifadəçinin qərarı ilə köhnə UI ləğv edildi, yeni UI yazılacaq.
+- UI_FUNKSIONALLIQ.md: köhnə UI-nin bütün funksionallığı (21 bölmə: hər səhifə,
+  düymə, form, vəziyyət, API çağırışı, rol fərqləri, localStorage, əlçatanlıq)
+  checkbox siyahısı kimi. Yeni UI-də hər bənd işləyəndə [x] et.
+- Köhnə UI legacy/ui-v1/ qovluğundadır: src/, index.html, public/offline.*,
+  public/sw.js və köhnə Playwright testləri (tests/*.spec.ts).
+- Yeni UI, addım 1: landing page (istifadəçinin 4 skrinşotu, alt-alta):
+  src/main.tsx (router), src/landing.tsx, src/icons.tsx, src/style.css,
+  public/brand/ (robot maskot, "Neden Beyza" fotosu, favicon).
+  Hazır olmayan ünvanlar "Bu sayfa yeni arayüzde hazırlanıyor" səhifəsinə gedir.
+  İrəliləyiş: UI_FUNKSIONALLIQ.md bölmə 22. Ekran: work/Hemid/landing-desktop.jpg.
+  public/sw.js köhnə service worker-i və keşi silir. public/stickers saxlanıb.
+- Yeni UI, addım 2: giriş ekranı (istifadəçinin şəkli) + qeydiyyat, bərpa kodu,
+  şifrəmi unutdum, açıq/tünd tema: src/auth.tsx, src/session.tsx, src/api.ts.
+  Ekran: work/Hemid/login.png, login-dark.png.
+- Marka qaydası: "Beyza" yazısında YALNIZ y və z qırmızıdır (B, e, a mətn rəngi).
+  Həmişə Wordmark komponenti (src/landing.tsx) istifadə et.
+- Başlıqda ikonlu "Giriş yap" götürüldü, yerinə yan panel düyməsi gəldi.
+- Yeni UI, addım 3: yan panel src/panel.tsx (ekranın sağ 35%-i): real Beyza söhbəti
+  (chat/turns), keçmiş, yeni söhbət, söhbət növü, model + yanıt düzeyi, mikrofon.
+  Panel açılanda səhifə sola 65%-ə kiçilir (üstünə çıxmır, container query).
+  Girişsiz: "Beyza'yı kullanmak için giriş yapmanız gerekli"; mesaj göndərəndə
+  avtomatik /login, sonra panel yenidən açılır. Server: chat.py-yə
+  isteğe bağlı depth (Kısa/Orta/Ayrıntılı). Ekran: work/Hemid/panel-*.png.
+  Açıq bəndlər: UI_FUNKSIONALLIQ.md bölmə 22.
+- Canlı axın: POST /api/chat/stream (NDJSON: start, d, end). server/provider.py chunks()
+  Anthropic və OpenAI SSE axınını oxuyur, AnswerTap axan JSON-dan answer-i çıxarır;
+  son yoxlama və qeyd chat/turns ilə eynidir. Brauzerdə hər söz blur + fade ilə gəlir
+  (prefers-reduced-motion-da yoxdur). Anthropic max_tokens 2000. tests/test_stream.py.
+- Yeni UI, addım 4: girişdən sonra ana panel src/dashboard.tsx. Oturum açıqdırsa /
+  landing yerinə bunu açır (src/main.tsx Home). Sol ikon zolağı (Beyza Asistan,
+  Dersler, Topluluk; Account menyusu, Settings), Sohbet Geçmişi (real söhbətlər,
+  Bugün/Dün/Son 7 Gün, axtarış, silmə), ortada ChatView (src/panel.tsx-dən ortaq),
+  sağda Kaynaklar. /courses, /community, /settings hələ "hazırlanıyor".
+  Ekran: work/Hemid/dash-*.png.
+- "Hoş geldiniz" üstündəki animasiyalı Beyza yazısı: src/intro.tsx (istifadəçinin
+  soru.ai layihəsindəki beyza-intro-dan köçürülüb; soru.ai dəyişdirilməyib).
+- Server: server/sources.py (yeni): /api/me/sources (not, fayl upload job-dan,
+  veb səhifə /url ilə SSRF qoruması), /api/me/research (OpenAI web_search).
+  schema.sql-də sources cədvəli. chat.py: Turn.notes (seçilmiş mənbələr modelə
+  gedir), /api/me/threads mode olmadan bütün söhbətləri qaytarır.
+  Qeyd (Nuran): URL oxumada DNS rebinding üçün tam qoruma yoxdur.
+- Backend: chat.py-yə isteğe bağlı depth və /api/chat/stream, provider.py-yə axın.
+  tests/test_stream.py, tests/test_sources.py, tests/test_modes.py. pytest: 60 keçir.
+- Üç yanıt modu: server/chat.py MODES (hər modun öz system prompt-u: Seviye ölçme,
+  Psikolojik/sosyal destek ve kariyer, Eğitim desteği). UI eyni chatbot qalır,
+  söhbətin sağ yuxarısındakı 3 düymə yalnız modu dəyişir (src/panel.tsx modeList).
+- Landing başlığı: axtarış, yanıt dili seçici (src/prefs.ts), Yardım, açıq/tünd tema
+  sağ yuxarıda. Tünd tema landing və ana paneldə.
+- Söhbət qutusundakı "+": "Dosya veya fotoğraf ekle" (Ctrl+U, src/uploads.ts) və
+  eğik çizgi komutları (/seviye, /destek, /egitim, /kisa, /orta, /ayrintili,
+  /sonnet, /gpt, /dosya, /yeni). Yan paneldə keçmiş söhbətlər üçün ayrıca düymə.
+- Rəng: sol zolaq, Yeni Sohbet, seçilmiş söhbət, Kaynak ekle, Not oluştur tam qırmızı.
+- Girişdən sonra yan panel deyil ana panel açılır (misafir taslağı qutuda qalır).
+
+Bu commit-də həmçinin (köhnə UI üzərində görülmüş iş, legacy-də qalır)
+- Testlər: legacy/ui-v1/tests/acceptance, modules, partials, flows .spec.ts
+  (AT39–AT84 arayüz yolları; köhnə UI ilə 40/40 keçirdi),
+  tests/test_modules.py (AT61–AT83 server şərtləri, yerindədir).
+- Düzəlişlər GAP-004..007 (çıxış, giriş dönüşündə ?mode, Ayarlar ad yoxlaması,
+  panel pozuq cavab) — köhnə UI kodundadır, yeni UI-də də nəzərə alınmalıdır
+  (UI_FUNKSIONALLIQ.md 0.3, 4, 17-də qeyd olunub).
 - Docker (komandanın hər üzvü öz kompüterində işə salsın deyə):
   Dockerfile, compose.yaml, .dockerignore, DOCKER.md (azərbaycanca bələdçi),
-  README-də keçid, .env.example-də BEYZA_PORT / BEYZA_DATA_DIR.
-  `docker compose up -d --build` → http://127.0.0.1:8000 və ya localhost:8000
-  (data: beyza-data volume, .env könüllü). Təmiz klon simulyasiyasında sıfırdan
-  build, qeydiyyat, giriş, restartdan sonra data, OCR və nümunə hesablar yoxlanıb.
-- server/core.py + main.py: BEYZA_ORIGIN vergüllə bir neçə ünvan qəbul edir
-  (Docker-də 127.0.0.1 və localhost ikisi də işləyir, yad origin 403).
-- playwright.config.ts: BEYZA_URL verilsə testlər işləyən serverə (məs. Docker)
-  gedir; BEYZA_DATA test DB qovluğunu paylaşır.
-- PRODUCT_CHECKS: 47 PASS, 0 NOT RUN, Open required 0, açıq GAP yoxdur.
-  DELIVERY.md-də ilk üç qutu işarələnib, Status hələ WORKING, Revision NONE.
+  .env.example-də BEYZA_PORT / BEYZA_DATA_DIR.
+  `docker compose up -d --build` → http://127.0.0.1:8000 və ya localhost:8000.
+- server/core.py + main.py: BEYZA_ORIGIN vergüllə bir neçə ünvan qəbul edir.
+- playwright.config.ts: BEYZA_URL / BEYZA_DATA dəstəyi.
 
-Qalanlar (bu commit-dən sonra)
-- DELIVERY.md və PRODUCT_CHECKS.md-də Revision sahəsini bu commit-in hash-i ilə
-  eyni et, Evidence: work/Hemid/PRODUCT_CHECKS.md yaz, dördüncü qutunu işarələ.
-- `python tools/continuity.py product` keçsin (uyğun revision ilə nüsxədə
-  "format OK" verib), sonra Status: READY. Kiçik ayrıca commit kifayətdir.
-- Ortaq mərhələ (14_KOORDINASYON) dörd təhvil hazır olmadan açılmır.
+Qalanlar
+- Yeni UI-ni src/ içində yaz, UI_FUNKSIONALLIQ.md-ni izlə.
+- legacy/ui-v1/tests-dəki testlərin seçicilərini yeni UI-yə uyğunlaşdırıb
+  tests/ altına qaytar; hamısı keçəndə PRODUCT_CHECKS-də Open required 0 et
+  (indi 1: arayüz sətirləri yeni UI-də yenidən yoxlanmalıdır).
+- Sonra DELIVERY.md və PRODUCT_CHECKS.md-də Revision = commit hash,
+  `python tools/continuity.py product`, Status: READY.
 - UI17/AT69 (canlı dərs) istifadəçi qərarı ilə kapsamdan çıxarılıb.
 
 Server
 - 85.132.99.226:2322 (layihe) üzərində /opt/beyza + systemd `beyza` + nginx :80
-  quraşdırılıb və VM daxilində işləyir, amma VM NAT arxasındadır, xaricdən
-  açılmır. İstifadəçi server işini hələlik dayandırıb; altyapı Alper-dədir.
+  köhnə UI ilə quraşdırılıb, VM NAT arxasındadır, xaricdən açılmır.
+  İstifadəçi server işini hələlik dayandırıb; altyapı Alper-dədir.
 
 İşə salma
-- Python 3.12 + .venv (`pip install -r requirements.txt`), Node LTS.
-- `node node_modules/typescript/bin/tsc --noEmit` və
-  `node node_modules/vite/bin/vite.js build`
-- `python -m pytest -q` və `node node_modules/@playwright/test/cli.js test`
-  (Edge kanalı; giriş limiti 30/dəq olduğu üçün testlər lazım gələndə gözləyir).
+- Docker: DOCKER.md. Yerli: Python 3.12 + .venv, Node LTS;
+  `node node_modules/typescript/bin/tsc --noEmit`, `node node_modules/vite/bin/vite.js build`,
+  `python -m pytest -q`.
