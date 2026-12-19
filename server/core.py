@@ -45,6 +45,9 @@ def init():
             c.execute("ALTER TABLE jobs ADD COLUMN expires INTEGER DEFAULT 0")
         c.execute("DELETE FROM jobs WHERE expires<=?",(now(),))
         c.execute("DELETE FROM activities WHERE expires<=?",(now(),))
+        if "teacher_unread" not in {x["name"] for x in c.all("PRAGMA table_info(offers)")}:
+            c.execute("ALTER TABLE offers ADD COLUMN teacher_unread INTEGER DEFAULT 0")
+            c.execute("UPDATE offers SET teacher_unread=1,unread=0 WHERE state='asked'")
         seed(c)
         c.execute("DELETE FROM sessions WHERE expires<=?",(now(),))
         c.execute("UPDATE turns SET state='error' WHERE state='pending' and created<?",(now()-60,))

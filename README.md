@@ -23,3 +23,7 @@ pnpm test
 ```
 
 Tarayıcı testleri Edge kullanır. Canlı sağlayıcı testi BEYZA_LIVE_TEST=yes ile ayrıca çalışır ve ücretli istek yapar. Üretim ortamının yönetimi Alper’dedir. Güncel ilerleme ve sıradaki iş [Hemid’in teslim günlüğünde](work/Hemid/DELIVERY.md) tutulur.
+
+## Örnek kabul ortamı
+
+Repo kökünde etkin Python ortamıyla `python -m server.demo` komutunu çalıştırın ve yerel demo şifresini girin. Yeni baz .local/acceptance dizininde oluşturulur. Sunucuyu başlatırken DATA_DIR değişkenini bu dizine ayarlayın. Örnek giriş adresleri ogretmen1@example.invalid, ogretmen2@example.invalid, rehber@example.invalid ve inceleme@example.invalid olarak tanımlıdır. İki özgün makalenin ilki çevrimdışı kullanım ve baskıya açıktır. İkinci makale yalnız görüntüleme, dizin ve açıklama izni taşır.

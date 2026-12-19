@@ -215,3 +215,36 @@ def test_recovery():
     assert c.get("/api/session").json() is None
     assert b.post("/api/auth/login",json=data).status_code==401
     assert b.post("/api/auth/login",json={**data,"password":payload["password"]}).status_code==200
+
+def test_separate_inbox_read_state():
+    teacher,student=user("teacher","teacher"),user("student")
+    channel=teacher.headers["x-account"]
+    assert change(teacher,available=True).status_code==200
+    path="/api/channels/"+channel
+    assert student.post(path+"/join").status_code==200
+    assert student.post(path+"/request").status_code==200
+    count=lambda c:c.get("/api/inbox/count").json()["count"]
+    assert (count(teacher),count(student))==(1,0)
+    assert student.post("/api/inbox/read").status_code==200
+    assert count(teacher)==1
+    offer=teacher.get("/api/inbox").json()["offers"][0]["id"]
+    assert teacher.post("/api/offers/"+offer+"/read").status_code==200
+    assert count(teacher)==0
+    assert teacher.post("/api/offers/"+offer+"/accept").status_code==200
+    assert (count(teacher),count(student))==(0,1)
+    assert teacher.post("/api/inbox/read").status_code==200
+    assert count(student)==1
+
+def test_acceptance_examples(tmp_path):
+    from server.demo import prepare
+    password="Local-Test-Only-123"
+    prepare(tmp_path/"examples",password)
+    c=client()
+    owner=c.post("/api/auth/login",json={"email":"ogretmen1@example.invalid","password":password}).json()["id"]
+    c.headers["x-account"]=owner
+    mentors=c.get("/api/mentors").json()
+    assert len(mentors)==2 and all(x["name"].startswith("Örnek") for x in mentors)
+    assert len(c.get("/api/support").json()["people"])==1
+    assert c.get("/api/resources/demo-source-1/package").status_code==200
+    assert c.get("/api/resources/demo-source-2/package").status_code==403
+    assert c.get("/api/resources/demo-source-2/export").status_code==403

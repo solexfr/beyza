@@ -94,3 +94,44 @@ test('offline package survives a new tab and synchronizes on return',async({page
  await context.setOffline(false)
  await expect(next.getByText('Eşitlendi',{exact:true})).toBeVisible()
 })
+
+test('member routes remain usable at phone, tablet and desktop widths',async({page:p})=>{
+ await p.goto('/settings')
+ await signup(p)
+ const routes=['dashboard','settings','settings/help','chat?mode=SUPPORT','chat?mode=LEVEL','chat?mode=STUDY','courses/K01','resources','resources/RK01','plan','languages','exams','mentors','studio','support','inbox','offline','workspace']
+ const errors:string[]=[]
+ p.on('pageerror',e=>errors.push(e.name))
+ for(const width of [360,768,1440]){
+   await p.setViewportSize({width,height:900})
+   for(const path of routes){
+     await p.goto('/'+path)
+     await expect(p.locator('main h1').first(),path).toBeVisible()
+     expect(await p.evaluate(()=>document.documentElement.scrollWidth),path).toBeLessThanOrEqual(width)
+   }
+ }
+ expect(errors).toEqual([])
+})
+
+test('settings conflicts preserve drafts and cancelled edits leave stored profile unchanged',async({page:p,context})=>{
+ await p.goto('/settings')
+ await signup(p)
+ const other=await context.newPage()
+ await other.goto('/settings')
+ await other.getByLabel('Görünen ad').fill('İkinci taslak')
+ await p.getByLabel('Görünen ad').fill('İlk kayıt')
+ await button(p,'Kaydet').click()
+ await expect(p.getByText('Ayarların kaydedildi.')).toBeVisible()
+ await button(other,'Kaydet').click()
+ await expect(other.getByRole('dialog')).toBeVisible()
+ await button(other,'Taslağı koru ve yeniden incele').click()
+ await expect(other.getByLabel('Görünen ad')).toHaveValue('İkinci taslak')
+ await button(other,'Vazgeç').click()
+ await expect(other.getByLabel('Görünen ad')).toHaveValue('İlk kayıt')
+ await other.getByLabel('Görünen ad').fill('Kaydedilmedi')
+ await link(other,'Yardım ve gizlilik').click()
+ await button(other,'Düzenlemeye devam et').click()
+ await expect(other.getByLabel('Görünen ad')).toHaveValue('Kaydedilmedi')
+ await link(other,'Yardım ve gizlilik').click()
+ await button(other,'Değişikliklerden vazgeç').click()
+ await expect(other.getByText('Öneriler nasıl oluşuyor?')).toBeVisible()
+})
