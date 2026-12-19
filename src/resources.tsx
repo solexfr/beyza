@@ -55,7 +55,7 @@ export function Offline(){
  {!pack||pack.owner!==me.id?<p>Bu cihazda sana ait paket yok. <Link to="/resources">Kaynak seç</Link></p>:<>
  {pack.expires*1000<Date.now()?<p>Paketin süresi doldu. Yeniden hazırla.</p>:<>
  <h2>{pack.title}</h2>{pack.pages.map((s:string,i:number)=><p key={i}>{s}</p>)}<strong>Çevrimdışı açıklama</strong>{pack.glossary}<p>{pack.exercise}</p>
- {pack.pending?<button onClick={sync}>Bekleyen ilerlemeyi eşitle</button>:pack.done?'Eşitlendi':<button onClick={()=>a.run(async()=>{if(!save('beyza-package',JSON.stringify({...pack,pending:id()})))throw Error('Depolama alanı yetersiz.');force(tick+1)})}>Etkinliği tamamla</button>}
+ {pack.pending?<button onClick={sync}>Bekleyen ilerlemeyi eşitle</button>:pack.done?<p role="status">Eşitlendi</p>:<button onClick={()=>a.run(async()=>{if(!save('beyza-package',JSON.stringify({...pack,pending:id()})))throw Error('Depolama alanı yetersiz.');force(tick+1)})}>Etkinliği tamamla</button>}
  </>}<Confirm title="Paketi kaldır" on={remove}>Bekleyen ilerleme de silinecek.</Confirm></>}
  {a.notice}<Link to="/resources">Kaynaklara dön</Link></div>
 }
