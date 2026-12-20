@@ -19,7 +19,7 @@ def test_mode_prompt_and_language_reach_provider_and_mode_is_saved(monkeypatch):
 
     def fake(system, payload, model):
         seen.append((system, payload))
-        return iter(['{"answer": "Tamam.", "course": null, "refs": []}'])
+        return iter([json.dumps(dict(scope=mode, answer="Tamam.", course=None, refs=[]))])
 
     monkeypatch.setattr(chat, "chunks", fake)
     s = user("s")

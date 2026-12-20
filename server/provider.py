@@ -27,7 +27,12 @@ def request(system,payload,provider,stream=False):
     return provider,url,headers,data
 
 def parse(raw):
-    value=json.loads(raw.strip().removeprefix("```json").removesuffix("```"))
+    # Never let a second scope or answer silently overwrite the first.
+    def unique_fields(pairs):
+        obj=dict(pairs)
+        if len(obj)!=len(pairs): raise ValueError("duplicate model field")
+        return obj
+    value=json.loads(raw.strip().removeprefix("```json").removesuffix("```"),object_pairs_hook=unique_fields)
     if not isinstance(value,dict) or re.search(r"https?://|www\.|<\w",raw,re.I): raise ValueError("output")
     return value
 
