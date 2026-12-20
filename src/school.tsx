@@ -1,6 +1,6 @@
 import {useUi} from './locale'
 import {useEffect, useState, type FormEvent} from 'react'
-import {Link,Navigate} from 'react-router-dom'
+import {Navigate} from 'react-router-dom'
 import {api} from './api'
 import {useSession} from './session'
 import {GradeCalendar} from './grade-calendar'
@@ -42,7 +42,6 @@ function SchoolHome() {
   return <section className="header-page school school-wide"><h1>{info?.role==='teacher'?ui("Öğretmen Paneli"):info?.role==='student'?ui('Öğrenci Paneli'):ui('Okul takibi')}</h1>
     {error && <p role="alert">{error} <button onClick={()=>reload(n=>n+1)}>{ui("Tekrar dene")}</button></p>}
     {!info ? <p>{ui("Hesap yükleniyor…")}</p> : <><p>{ui(labels[info.role])} hesabı</p>{info.role!=='parent' && <GradeCalendar role={info.role} version={version} onSaved={()=>reload(n=>n+1)} />}
-    {info.role!=='teacher'&&<Link to="/settings/family">{ui("Ebeveyn kontrolü")}</Link>}
     {info.role==='student' ? <details><summary>{ui("Öğretmen erişimi")}</summary>
       <p>{ui("Öğretmen size görev verebilir ve kendi kayıtlarını yönetebilir.")}</p>
       <form onSubmit={e=>{const f=fields(e);void link(String(f.get('email')))}}><label>{ui("Öğretmenin e-postası")}<input required name="email" type="email"/></label><button disabled={busy}>{ui("Erişim ver")}</button></form>
@@ -75,10 +74,22 @@ function StudentRecords({student,role,analysis}:{student:string,role:Role,analys
   const month=day.slice(0,7), start=new Date(day+'T12:00:00')
   start.setDate(1)
   const length=new Date(start.getFullYear(),start.getMonth()+1,0).getDate()
-  return <><h2>{role==='student'?ui("Günün kayıtları"):ui("Takvim")}</h2><label>{ui("Tarih")}<input type="date" value={day} onChange={e=>{if(e.target.value)setDay(e.target.value)}}/></label>
-    {role!=='student' && <div className="school-calendar">{['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(d=><span key={d}>{d}</span>)}
+  const firstDay=(start.getDay()+6)%7
+  const monthLabel=start.toLocaleDateString('tr-TR',{month:'long',year:'numeric'})
+  function moveMonth(delta:number) {
+    const next=new Date(start)
+    next.setMonth(next.getMonth()+delta)
+    const nextMonth=next.toLocaleDateString('sv-SE').slice(0,7)
+    const nextDay=Math.min(Number(day.slice(-2)),new Date(next.getFullYear(),next.getMonth()+1,0).getDate())
+    setDay(nextMonth+'-'+String(nextDay).padStart(2,'0'))
+  }
+  return <><div className="records-heading"><div><h2>{role==='student'?ui("Günün kayıtları"):ui("Takvim")}</h2><p>{ui("Takvimden bir gün seçerek o güne ait yoklama, not ve değerlendirmeleri görüntüleyin.")}</p></div><strong>{monthLabel}</strong></div>
+    <div className="school-calendar-panel"><div className="school-calendar-toolbar"><button type="button" aria-label={ui("Önceki ay")} onClick={()=>moveMonth(-1)}>‹</button><h3>{monthLabel}</h3><button type="button" aria-label={ui("Sonraki ay")} onClick={()=>moveMonth(1)}>›</button></div>
+    <div className="school-calendar">{['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(d=><span key={d}>{d}</span>)}
+    {Array.from({length:firstDay},(_,i)=><i key={'empty-'+i} aria-hidden="true"/>)}
     {Array.from({length},(_,i)=>{const d=month+'-'+String(i+1).padStart(2,'0'),has=rows.some(r=>r.day===d)
-      return <button key={d} style={i===0?{gridColumnStart:(start.getDay()+6)%7+1}:undefined} aria-pressed={d===day} aria-label={d+(has?', kayıt var':'')} onClick={()=>setDay(d)}>{i+1}{has?' •':''}</button>})}</div>}
+      const count=rows.filter(r=>r.day===d).length
+      return <button type="button" key={d} className={d===day?'selected':''} aria-pressed={d===day} aria-label={d+(has?', kayıt var':'')} onClick={()=>setDay(d)}><b>{i+1}</b>{has&&<small>{count} kayıt</small>}</button>})}</div></div>
     {error && <p role="alert">{error} <button onClick={()=>reload(n=>n+1)}>{ui("Yenile")}</button></p>}
     {role==='teacher' && <form onSubmit={e=>submit(e,path+'/entries',f=>({kind,day,body:f.get('body'),reading_level:f.get('approved')||null,preview:f.get('approved')?f.get('preview')||'':'',observation:f.get('observation')||''}))}>
       <label>{ui("Kayıt türü")}<select value={kind} onChange={e=>setKind(e.target.value)}>{['Ödev','Quiz','Sınav','Günlük'].map(k=><option key={k} value={k}>{ui(k)}</option>)}</select></label>

@@ -146,6 +146,7 @@ export function Landing() {
         </div>
         <button type="button" className="robot" aria-label={ui("Beyza asistanını aç")} aria-controls="yan-panel"
           aria-expanded={assistant.panel} onClick={e => assistant.show(e.currentTarget)}>
+          <span className="robot-bubble" aria-hidden="true">{ui("Nereden başlayacağını bilmiyormusun?")}</span>
           <img src="/brand/beyza-robot.webp" alt="" width={713} height={1000} />
         </button>
       </section>

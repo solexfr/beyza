@@ -139,3 +139,8 @@ Geçici örnek hesap kullanıldı. Üç destek isteği Türkçe, biri Azerbaycan
 - Altı örnek veli tekrar doğrulandı. 60 çapraz istek engellendi. İlk ailede sınav eğilimi 92 → 52 ve günlük −4,00 puan. Analiz izni tek başına puan veya yoklama göstermiyor. Dört sentetik gözlem eklendi. Özel günlük metni aktarılmadı. Yalnız seçili gözlem kategorileri 30 günlük pencereye giriyor. Yerel acil yönlendirme dört dilde örneklerle geçti.
 - İzinli altı dış metin isteğinin beşi kullanıldı. İki okuma önerisi ve quiz analizi başarılı. Veli önerisinde ilk çağrı yerel yanıta döndü, üç ayrı alanla ikinci çağrı başarılı. Otomatik metin denetimi öğretmen onayını tamamlar. Klinik değerlendirme yapılmaz.
 - Kalıcı örnek okulda 90 günlük kısıtlı örnek inceleyici ve rehber açıldı. Altı örnek soru, altı sabit ders duyurusu ve bir öğretmen yanıtı denetlendi. Önizlemede yalnız onaylı öğretmen duyuruları var. Yeni iletiler beş saniyede bir yenileniyor. Gerçek kurum uzmanı doğrulaması ve ortak kabul kapsam dışı kaldı.
+
+Təqvim yoxlaması · 20 Dekabr
+- `src/school.tsx` tarix input-u çıxarıb birbaşa gün kartı seçimi, seçili gün göstəricisi, ay naviqasiyası və qeyd sayını əlavə edir.
+- `src/style.css` təqvim paneli, seçili gün, hover, dark theme və mobil grid üslubları ilə yeniləndi.
+- Build: `npm.cmd run build` keçdi.
