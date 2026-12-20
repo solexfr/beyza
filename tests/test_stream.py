@@ -128,7 +128,7 @@ def test_flashcard_scope_and_homework():
     import server.chat as chat
     for text in ["Yaddaş kartları hazırla","flash cards","Çalışma kartları","flashcard hazırla"]:
         assert chat.suggested_mode(text)=="STUDY"
-    raw=dict(answer="hazır",flashcards=dict(title="Konu",cards=[dict(front="A",back="B")]))
+    raw=dict(scope="STUDY",answer="hazır",flashcards=dict(title="Konu",cards=[dict(front="A",back="B")]))
     for mode in ("LEVEL","SUPPORT"):
         assert chat.finalize(chat.Turn(id="deck-001",mode=mode,text="kart"),{},raw)["switchTo"]=="STUDY"
     homework=chat.Turn(id="deck-002",mode="STUDY",text="Ödevimi flashcard yap")

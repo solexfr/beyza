@@ -1,3 +1,4 @@
+import {Community} from './community'
 import {UsageNotice} from './credits'
 import {useUi} from './locale'
 // Yeni arayüz. Eski arayüz legacy/ui-v1 içinde, korunacak işlevler UI_FUNKSIONALLIQ.md listesinde.
@@ -40,7 +41,10 @@ const router = createBrowserRouter([{element: <SessionProvider><Shell /></Sessio
   {path: '/courses', element: <ResourceSearch courses />},
   {path: '/courses/:id', element: <LessonPage />},
   {path: '/courses/*', element: <Member title="Dersler" />},
-  {path: '/community/*', element: <Member title="Topluluk ve mentorlar" />},
+  {path:'/community/channel/:channel',element:<Community/>},
+  {path:'/community/*',element:<Community/>},
+  {path:'/mentors',element:<Community/>},
+  {path:'/inbox',element:<Community/>},
   {path: '/resources', element: <ResourceSearch />},
   {path: '/settings/help', element: <HelpPage />},
   {path: '/settings', element: <Settings />},

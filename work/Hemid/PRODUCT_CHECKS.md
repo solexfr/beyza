@@ -79,3 +79,10 @@ Kimlik biçimi GAP-001, GAP-002. Uygulama iyileştirmesini yalnız bitmiş adayd
 Kurs okuyucu · Edge 1344 ve 390 px, altı sunum dersi, medya yükleme, ses oynatma, uygulamaya geçiş, PDF indirme ve kataloğa dönüş geçti. tests/test_lesson.py kişisel ilerleme, yetki ve hesap ayrımını doğruladı.
 
 Ayarlar · tests/test_settings.py, tests/test_school.py ve tests/settings.spec.ts. 68 sunucu testi geçti, 1 atlandı. Edge 3 senaryo geçti. 390 px ve %150 büyütmede taşma, tercih kalıcılığı, odak, PIN, erişim ve parola değerinin seslendirilmemesi kontrol edildi. Okuyucu testi sentetik ses arayüzüyle yapıldı. Ayrı Edge denemesinde yerel ses oynatma tamamlandı, TR/AZ yerel sesi bulunmadı.
+
+Dersler ve topluluk · Yerel Hemid kontrolü
+- Edge, sentetik kart yanıtı. Kart ve iskelet 1280 px ekranda 553 × 382, 390 px ekranda 302 × 382. Karttan quize bağlam ve destek kaynakları tests/test_deck_support.py ile kontrol edildi. Dış model çağrısı yapılmadı.
+- 1344 × 756 açık ve dar ders görünümü için lesson-check-*.png. Video ve ses oynatma, duraklatma, ders geçişi ve 390 px taşma kontrol edildi. Ders medyası yerel örneklerden, referansla birebir görsel eşitlik doğrulanmadı.
+- Geçici veritabanı, Edge. Keşif, üyelik, mentorluk talebi ve kabul, soru ve yanıt denetimi, rehberlik, davet kapatma, ders inceleme ve yayın akışı geçti. community-mentors.png ve community-mobile.png. Mobil içerik genişliği 334/334 px.
+- tests/test_community_flow.py ve tests/test_modules.py dahil dış sağlayıcı dosyası hariç 92 yerel test geçti. Üretim derlemesi geçti, yerel Docker healthy. Ortak kabul yapılmadı.
+- BLOCKED · Kalıcı yerel ortamda yetkili inceleyici ve rehberlik uzmanı yok. Bu rollere bağlı yayın ve insan yanıtı yalnız izole sentetik hesaplarla doğrulandı. Mevcut hesaplara yetki verilmedi.

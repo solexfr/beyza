@@ -319,9 +319,8 @@ html[data-focus="true"] .dash > .scrim {
 html[data-focus="true"] .dash > .scrim-sources {
   z-index: 19;
 }
-html[data-focus="true"] .ls-grid {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 840px;
+html[data-focus="true"] .ls-grid .ls-left {
+  margin-inline: auto;
 }
 html[data-focus="true"] .ls-banner {
   background: #fff2ef;
@@ -342,9 +341,7 @@ html[data-scale] body {
 html[data-scale] .app {
   height: calc(100dvh / var(--scale, 1));
 }
-html[data-scale] .ls-grid {
-  width: min(92%, 1210px);
-}
+
 [aria-current="step"].reader-target,
 .reader-target {
   outline: 3px solid #3977c9 !important;

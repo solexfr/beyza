@@ -52,7 +52,7 @@ def test_same_question_depends_on_selected_lesson(monkeypatch):
     assert quiz["answer"] == denied["answer"]
     model.assert_not_called()
     allowed = send(student, "lesson-2", question, source="lesson-cs")
-    assert allowed["answer"] == {"text": "Önce bir düğüm çizelim.", "refs": [1]}
+    assert allowed["answer"] == {"text": "Önce bir düğüm çizelim.", "refs": [1], "credits": 10}
     prompt, payload, _ = model.call_args.args
     assert payload["lesson"]["topic"] == "Programlama"
     assert SCOPE_RULE in prompt and question not in prompt
@@ -73,7 +73,7 @@ def test_topic_survives_short_followups_and_other_threads_stay_independent(monke
     model.assert_not_called()
     programming = send(student, "code-01", "Proqramlaşdırma öyrənmək istəyirəm.")["thread"]
     answer = send(student, "code-02", "Linked list nədir?", thread=programming)["answer"]
-    assert answer == {"text": "Bir örnekle başlayalım."}
+    assert answer == {"text": "Bir örnekle başlayalım.", "credits": 5}
     assert "Kesirleri" not in str(model.call_args.args[1])
 
 

@@ -140,6 +140,7 @@ def change_email(a:EmailChange,r:Request,res:Response):
         return view({**u,"email":email})
 
 class Preferences(Input):
+    invites:bool|None=None
     rev:int
     name:str|None=Field(default=None,min_length=1,max_length=60)
     size:Literal[100,125,150]|None=None
@@ -155,6 +156,10 @@ def preferences(a:Preferences,r:Request):
         current(u["rev"]==a.rev)
         changes=a.model_dump(exclude_none=True,exclude={"rev"})
         valid(changes)
+        if "name" in changes and (active(u,"teacher") or active(u,"expert")):
+            community.clean(changes["name"])
+        if changes.get("invites") is False:
+            c.execute("UPDATE offers SET state='withdrawn',teacher_unread=1 WHERE owner=? AND state IN ('asked','offered','accepted')",(u["id"],))
         value={**profile(u),**changes}
         c.execute("UPDATE profiles SET value=?,rev=rev+1 WHERE owner=?",(dump(value),u["id"]))
         return view(member(c,r))
@@ -209,9 +214,12 @@ def patch(a:Edit,r:Request):
         u=member(c,r)
         check(u["rev"]==a.rev,409,"Bu ayarlar başka bir yerde değiştirildi.")
         value=a.model_dump(exclude={"rev"})
+        if active(u,"teacher") or active(u,"expert"):
+            community.clean(a.name)
+            community.clean(a.specialty)
         if not a.invites:
-            c.execute("UPDATE offers SET state='withdrawn' WHERE owner=? AND state IN ('offered','accepted')",(u["id"],))
-        if not a.share:
+            c.execute("UPDATE offers SET state='withdrawn' WHERE owner=? AND state IN ('asked','offered','accepted')",(u["id"],))
+        if profile(u).get("share") and not a.share:
             c.execute("UPDATE offers SET state='withdrawn' WHERE channel=? AND state='accepted'",(u["id"],))
         c.execute("UPDATE profiles SET value=?,rev=rev+1 WHERE owner=?",(dump(value),u["id"]))
         return view(member(c,r))

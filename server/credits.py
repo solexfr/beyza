@@ -41,6 +41,7 @@ def chat_cost(a,payload):
     history=payload["history"]
     sources=payload["passages"]+payload.get("sources",[])
     context=a.text+(dump(history) if history else "")+(dump(sources) if sources else "")
+    if payload.get("study_deck"):context+=dump(payload["study_deck"])
     structured=re.search(r"quiz|test\b|soruluk|fla(?:ş|sh)[ -]?(?:card|kart)|\bkartlar|çoktan seçmeli",a.text,re.I)
     return price(context,int(bool(structured))+int(a.depth=="Ayrıntılı")+int(bool(sources)))
 

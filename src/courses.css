@@ -71,3 +71,5 @@
   .catalog-main header div { width:100%; }
 }
 @media(max-width:600px){.course-grid { grid-template-columns:minmax(0,1fr); }}
+
+.course-cover .course-level{inset:10px 10px auto auto}

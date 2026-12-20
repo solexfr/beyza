@@ -59,6 +59,7 @@ function SettingsHome({ section }: { section: string }) {
     ["account", t("Hesap", "Hesab"), Person],
     ["accessibility", t("Erişilebilirlik", "Əlçatanlıq"), Sliders],
     ["family", t("Ebeveyn kontrolü", "Valideyn nəzarəti"), Mentors],
+    ["community", t("Topluluk", "İcma"), Mentors],
     ["language", t("Dil", "Dil"), Globe],
   ] as const;
   const tab = tabs.find((v) => v[0] === section);
@@ -329,6 +330,29 @@ function SettingsHome({ section }: { section: string }) {
                 </button>
               </>
             )}
+            {section === "community" && <>
+              <article><h3>{t("Mentor davetleri","Mentor dəvətləri")}</h3>
+                <label><input type="checkbox" checked={!!p.invites} onChange={e=>{const invites=e.target.checked;void run(()=>patch({invites}))}}/>
+                {t("Mentorluk davetlerine izin ver","Mentor dəvətlərinə icazə ver")}</label>
+                <p>{t("Kapatırsan etkin davetler ve talepler geri çekilir.","Söndürsən aktiv dəvət və sorğular geri götürülür.")}</p>
+                <Link to="/community/offers">{t("Talepler ve davetler","Sorğular və dəvətlər")}</Link>
+              </article>
+              {["teacher","expert"].includes(user.role)&&<form key={user.rev} onSubmit={e=>{
+                e.preventDefault()
+                const v=new FormData(e.currentTarget)
+                void run(async()=>set(await api("me/profile",{...p,rev:user.rev,specialty:v.get("specialty"),available:v.has("available"),welcome:v.has("welcome"),share:v.has("share")},"PATCH")))
+              }}>
+                <h3>Kanal ayarları</h3>
+                <label>Uzmanlık<input name="specialty" maxLength={70} defaultValue={p.specialty}/></label>
+                <label><input type="checkbox" name="available" defaultChecked={p.available}/>Taleplere açığım</label>
+                {user.role==="teacher"&&<>
+                  <label><input type="checkbox" name="welcome" defaultChecked={p.welcome}/>Yeni üyelere bir kez otomatik davet gönder</label>
+                  <label><input type="checkbox" name="share" defaultChecked={p.share}/>Onaylı kurumsal iletişim kartımı daveti kabul eden doğrulanmış yetişkinlere göster</label>
+                  <p>Kopyalanmış bilgiler geri alınamaz. Çocuklar ve yaşı doğrulanmamış kişiler yalnızca denetimli kanalı kullanır.</p>
+                </>}
+                {buttons}
+              </form>}
+            </>}
             {section === "language" && (
               <article>
                 <h3>

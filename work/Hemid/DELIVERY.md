@@ -101,3 +101,10 @@ Canlı mod · Gri ve renkli maskot, erişilebilir simge düğmeleri ve üçünc�
 
 Eğitim desteği · Konulu çalışma kartları, 3B çevirme, tekrar ve sohbet geçmişi eklendi. Edge 1280 ve 390 px sentetik yanıtta kart genişliği taşmadı, çevirme ve kalanları tekrar kontrolü geçti. Gerçek sağlayıcı denenmedi.
 Kredi · Hesaba özel 250 başlangıç, Türkiye gününde bir 20 hediye, 5–20 bağlam maliyeti, bekleyen işlemler için rezervasyon ve mesaj sonu etiketi. Geçici SQLite üzerinde eşzamanlı hediye, bakiye sınırı, hatada iade ve tekrar kontrolü dahil 72 yerel test geçti. Edge sentetik arayüz akışı 250 → 270 → 260, 10 kredi. Docker healthy. Gerçek ücretli dış istek yapılmadı.
+
+Dersler ve topluluk · Yerel Hemid kontrolü
+- Edge, sentetik kart yanıtı. Kart ve iskelet 1280 px ekranda 553 × 382, 390 px ekranda 302 × 382. Karttan quize bağlam ve destek kaynakları tests/test_deck_support.py ile kontrol edildi. Dış model çağrısı yapılmadı.
+- 1344 × 756 açık ve dar ders görünümü için lesson-check-*.png. Video ve ses oynatma, duraklatma, ders geçişi ve 390 px taşma kontrol edildi. Ders medyası yerel örneklerden, referansla birebir görsel eşitlik doğrulanmadı.
+- Geçici veritabanı, Edge. Keşif, üyelik, mentorluk talebi ve kabul, soru ve yanıt denetimi, rehberlik, davet kapatma, ders inceleme ve yayın akışı geçti. community-mentors.png ve community-mobile.png. Mobil içerik genişliği 334/334 px.
+- tests/test_community_flow.py ve tests/test_modules.py dahil dış sağlayıcı dosyası hariç 92 yerel test geçti. Üretim derlemesi geçti, yerel Docker healthy. Ortak kabul yapılmadı.
+- BLOCKED · Kalıcı yerel ortamda yetkili inceleyici ve rehberlik uzmanı yok. Bu rollere bağlı yayın ve insan yanıtı yalnız izole sentetik hesaplarla doğrulandı. Mevcut hesaplara yetki verilmedi.

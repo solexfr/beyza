@@ -25,14 +25,14 @@ def test_chat_cost_stream_retry_and_exhaustion(monkeypatch):
     monkeypatch.setattr(chat,"chunks",lambda *args:iter(["bad"]))
     assert json.loads(send("broken-1").text.splitlines()[-1])["turn"]["state"]=="error"
     assert s.get(url).json()["balance"]==250
-    monkeypatch.setattr(chat,"chunks",lambda *args:iter(['{"answer":"Tamam."}']))
+    monkeypatch.setattr(chat,"chunks",lambda *args:iter(['{"scope":"STUDY","answer":"Tamam."}']))
     for size,cost in [(10,5),(400,10),(1600,15)]:
         turn=json.loads(send("valid-"+str(size),size).text.splitlines()[-1])["turn"]
         assert turn["answer"]["credits"]==cost
         assert s.get("/api/threads/"+turn["thread"]).json()["rows"][0]["answer"]["credits"]==cost
     assert send("valid-10").status_code==200
     assert s.get(url).json()["balance"]==220
-    monkeypatch.setattr(chat,"generate",lambda *args:dict(answer="Tamam."))
+    monkeypatch.setattr(chat,"generate",lambda *args:dict(scope="STUDY",answer="Tamam."))
     response=s.post("/api/chat/turns",json=dict(id="deep-002",mode="STUDY",text="a"*1600,depth="Ayrıntılı"))
     assert response.json()["answer"]["credits"]==20
     assert s.get(url).json()["balance"]==200

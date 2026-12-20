@@ -46,7 +46,7 @@ export function AppShell({children}: {children: React.ReactNode}) {
       <nav className="rail" aria-label={ui("Ana menü")}>
         <ul className="rail-main">
           {rail.map(([to, label, Icon]) => <li key={to}>
-            <NavLink to={to} end className="rail-btn" aria-label={ui(label)} data-tip={ui(label)}><Icon /></NavLink>
+            <NavLink to={to} end={to!=="/community"} className="rail-btn" aria-label={ui(label)} data-tip={ui(label)}><Icon /></NavLink>
           </li>)}
         </ul>
         <div className="rail-foot">

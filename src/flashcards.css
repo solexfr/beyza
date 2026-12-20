@@ -1,34 +1,238 @@
-.fc-deck,.fc-create,.fc-loading{--paper:#fff;--edge:#dce0e6;--ground:#f5f6f9}
-[data-theme=dark] :is(.fc-deck,.fc-create,.fc-loading){--paper:#20232b;--edge:#414652;--ground:#191b21;--ink:#f0f1f4;--muted:#bdc2cf}
-.fc-deck,.fc-loading{margin:14px auto 8px;max-width:560px;color:var(--ink);font-size:14px;line-height:1.4;overflow-wrap:anywhere}
-.fc-head,.fc-actions,.fc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.fc-head span:first-child,.fc-face span:last-child,.fc-actions button,.fc-loading{display:flex;align-items:center;justify-content:center;gap:7px}
-.fc-head span:first-child{border-radius:18px;padding:5px 12px;background:#feeaea;color:#a52a2b}
-.fc-head svg{flex:none}
-.fc-head span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
-.fc-deck progress{display:block;margin:12px 0 16px;width:100%;height:4px;appearance:none;border:0;border-radius:4px;overflow:hidden;background:var(--edge);accent-color:var(--red)}
-.fc-deck progress::-webkit-progress-bar{background:var(--edge)}
-.fc-deck progress::-webkit-progress-value{background:var(--red);transition:width .25s}
-.fc-deck button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
-.fc-deck .fc-stage{display:block;width:100%;perspective:1100px;border-radius:20px}
-.fc-rotor{display:grid;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.22,.7,.25,1)}
-.fc-flipped,.fc-face.fc-back{transform:rotateY(180deg)}
-.fc-face,.fc-loading{min-height:228px;border:1px solid var(--edge);border-radius:20px;background:var(--paper);box-shadow:0 5px 0 -1px var(--ground),0 6px 0 -1px var(--edge),0 12px 22px -12px #24344833}
-.fc-face{grid-area:1/1;display:grid;grid-template-rows:auto 1fr auto;align-items:center;gap:18px;padding:18px clamp(15px,4vw,32px);backface-visibility:hidden;text-align:center;white-space:pre-wrap;transform:rotateY(0deg)}
-.fc-face span:first-child,.fc-face span:last-child{font-size:13px;color:var(--muted)}
-.fc-face span:nth-child(2){font-size:1.45em;line-height:1.42}
-.fc-back{background:color-mix(in srgb,var(--paper) 94%,var(--red));border-color:color-mix(in srgb,var(--edge) 72%,var(--red))}
-.fc-back span:nth-child(2){font-size:1.22em}
-.fc-actions{margin:22px 0 12px}
-.fc-actions button{min-height:40px;min-width:40px;border:1px solid var(--edge);border-radius:24px;background:var(--paper)}
-.fc-actions button[aria-pressed]{padding:0 16px}
-.fc-actions button[aria-pressed=true]{color:#136446;background:#ddf8eb;border-color:#aadfc7}
-.fc-actions button:last-child:not(:disabled),.fc-actions button:hover:not(:disabled){color:white;background:var(--red);border-color:var(--red)}
-.fc-actions button:disabled{opacity:.4;cursor:default}
-.fc-foot{flex-wrap:wrap;font-size:13px;color:var(--muted)}
-.fc-foot button{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-.fc-loading{background:linear-gradient(105deg,var(--ground) 35%,var(--paper),var(--ground) 65%) 100% 0/300% 100%;animation:fc-load 1.6s linear infinite}
-@keyframes fc-load{to{background-position:0 0}}
-@media(prefers-reduced-motion:reduce){.fc-rotor{transition:none}.fc-loading{animation:none}}
-.fc-create{display:inline-flex;align-items:center;gap:7px;color:var(--ink);border:1px solid var(--edge);background:var(--paper);padding:8px 14px;border-radius:22px;cursor:pointer;font:inherit;font-size:14px;margin-top:14px}
-.fc-create:hover{border-color:var(--red);color:var(--red)}
+.fc-deck,
+.fc-create,
+.fc-loading {
+  --paper: #fff;
+  --edge: #dce0e6;
+  --ground: #f5f6f9;
+}
+[data-theme="dark"] :is(.fc-deck, .fc-create, .fc-loading) {
+  --paper: #20232b;
+  --edge: #414652;
+  --ground: #191b21;
+  --ink: #f0f1f4;
+  --muted: #bdc2cf;
+}
+.fc-deck {
+  width: 100%;
+  margin: 14px auto 8px;
+  max-width: 560px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.fc-head,
+.fc-actions,
+.fc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fc-head span:first-child,
+.fc-face span:last-child,
+.fc-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.fc-head span:first-child {
+  border-radius: 18px;
+  padding: 5px 12px;
+  background: #feeaea;
+  color: #a52a2b;
+}
+.fc-head svg {
+  flex: none;
+}
+.fc-head span:last-child {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fc-deck progress {
+  display: block;
+  margin: 12px 0 16px;
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--edge);
+  accent-color: var(--red);
+}
+.fc-deck progress::-webkit-progress-bar {
+  background: var(--edge);
+}
+.fc-deck progress::-webkit-progress-value {
+  background: var(--red);
+  transition: width 0.25s;
+}
+.fc-deck button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.fc-deck .fc-stage {
+  display: block;
+  width: 100%;
+  perspective: 1100px;
+  border-radius: 20px;
+}
+.fc-rotor {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 0.7, 0.25, 1);
+}
+.fc-flipped,
+.fc-face.fc-back {
+  transform: rotateY(180deg);
+}
+.fc-face {
+  min-height: 228px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow:
+    0 5px 0 -1px var(--ground),
+    0 6px 0 -1px var(--edge),
+    0 12px 22px -12px #24344833;
+}
+.fc-face {
+  grid-area: 1/1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  gap: 18px;
+  padding: 18px clamp(15px, 4vw, 32px);
+  backface-visibility: hidden;
+  text-align: center;
+  white-space: pre-wrap;
+  transform: rotateY(0deg);
+}
+.fc-face span:first-child,
+.fc-face span:last-child {
+  font-size: 13px;
+  color: var(--muted);
+}
+.fc-face span:nth-child(2) {
+  font-size: 1.45em;
+  line-height: 1.42;
+}
+.fc-back {
+  background: color-mix(in srgb, var(--paper) 94%, var(--red));
+  border-color: color-mix(in srgb, var(--edge) 72%, var(--red));
+}
+.fc-back span:nth-child(2) {
+  font-size: 1.22em;
+}
+.fc-actions {
+  margin: 22px 0 12px;
+}
+.fc-actions button {
+  min-height: 40px;
+  min-width: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+  background: var(--paper);
+}
+.fc-actions button[aria-pressed] {
+  padding: 0 16px;
+}
+.fc-actions button[aria-pressed="true"] {
+  color: #136446;
+  background: #ddf8eb;
+  border-color: #aadfc7;
+}
+.fc-actions button:last-child:not(:disabled),
+.fc-actions button:hover:not(:disabled) {
+  color: white;
+  background: var(--red);
+  border-color: var(--red);
+}
+.fc-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.fc-foot {
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.fc-foot button {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fc-loading i {
+  display: block;
+  border-radius: 24px;
+  width: 42px;
+  height: 14px;
+  background: linear-gradient(
+      105deg,
+      var(--edge) 35%,
+      var(--ground),
+      var(--edge) 65%
+    )
+    100% 0/300% 100%;
+  animation: fc-load 1.6s linear infinite;
+}
+.fc-loading .fc-face {
+  justify-items: center;
+}
+.fc-loading .fc-face i:nth-child(2) {
+  width: 62%;
+  height: 24px;
+}
+.fc-loading .fc-face i:last-child {
+  width: 90px;
+}
+.fc-loading .fc-actions i {
+  height: 40px;
+  width: 40px;
+}
+.fc-loading .fc-actions i:nth-child(2) {
+  width: 118px;
+}
+.fc-loading .fc-foot {
+  min-height: 1.4em;
+}
+.fc-loading .fc-foot i {
+  width: 100px;
+}
+@keyframes fc-load {
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-rotor {
+    transition: none;
+  }
+  .fc-loading i {
+    animation: none;
+  }
+}
+.fc-create {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  padding: 8px 14px;
+  border-radius: 22px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  margin-top: 14px;
+}
+.fc-create:hover {
+  border-color: var(--red);
+  color: var(--red);
+}

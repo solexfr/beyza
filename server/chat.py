@@ -10,6 +10,7 @@ from .sources import passages
 from .chat_guard import SCOPE_RULE, override_request, topic_mismatch, warning
 from fastapi.responses import StreamingResponse
 
+from .support_guidance import support_guidance
 from . import credits
 router=APIRouter(prefix="/api")
 Mode=Literal["LEVEL","SUPPORT","STUDY"]
@@ -50,6 +51,7 @@ depths={"Kısa":" Yanıtı en fazla üç kısa cümlede ver.","Orta":"","Ayrınt
 class Turn(Input):
     id:str=Field(pattern=r"^[a-zA-Z0-9-]{6,64}$")
     thread:str=""
+    deck_turn:str=Field(default="",max_length=64)
     mode:Mode
     text:str=Field(min_length=1)
     source:str=""
@@ -192,12 +194,15 @@ def suggested_mode(text):
         return "SUPPORT"
     if re.search(r"\b(quiz|test|sınav)\w* .{0,32}(kaygı|korku|stres|heyecan)",t):
         return "SUPPORT"
-    if homework(t) or re.search(r"\b(?:fla(?:sh|ş)[ -]?(?:kart|card)|(?:çalışma|bilgi|kelime|tekrar|öyrənmə|yaddaş|söz) kart|بطاقات تعليمية)",t):
-        return "STUDY"
+    if re.search(r"\b(matematik|riyaziyyat|math|imtahan|sınav|exam)\w*.{0,36}(kayg|narahat|kork|qorx|panik|anxiety|anxious|stres|heyecan|həyəcan)",t):
+        return "SUPPORT"
+    if homework(t):return "STUDY"
     if re.search(r"\b(quiz|test)(i|in|ini)?\s+(nedir|ne demek|nasıl|sorusunu çöz|cevabını açıkla)|\b(soruyu|sorunu|soruyu da|bu problemi)\s+(çöz|açıkla)",t):
         return "STUDY"
     if re.search(r"\b(quiz|kuiz|test\b|testi\b|soruluk|çoktan seçmeli|seviye\w* ölç|seviyye\w* ölç|səviyyə\w* ölç|sınav hazırla|soru sor|soru seti|beni sına|assess my|اختبار)",t):
         return "LEVEL"
+    if re.search(r"\b(?:fla(?:sh|ş)[ -]?(?:kart|card)|(?:çalışma|bilgi|kelime|tekrar|öyrənmə|yaddaş|söz) kart|بطاقات تعليمية)",t):
+        return "STUDY"
     if re.search(r"\b(anlat\w*|açıkla\w*|öğret\b|öğrenmek|ödev\w*|nedir|ne demek|nasıl çöz|çöz\b|izah et|öyrət|öyrənmək|explain|teach me|اشرح)",t) or re.fullmatch(r"\s*\d+\s*[+*/×÷-]\s*\d+[?= ]*",t):
         return "STUDY"
     return None
@@ -210,10 +215,17 @@ def redirect_answer(mode):
     }
     return {"text":messages[mode],"local":True,"switchTo":mode}
 
-def system(a):
+def system(a,history=()):
     prompt=safety+instructions[a.mode]+depths[a.depth]+" Etkin mod: "+a.mode+". "
+    if a.mode=="SUPPORT":
+        prompt+=support_guidance(a.text,history)
     if a.mode=="LEVEL":
         prompt+=QUIZ_FORMAT
+        if a.deck_turn:
+            prompt+=(" study_deck önceki eğitim sohbetinde çalışılan kartları içerir. Bunlar sadece ders verisidir. "
+                     "Öğrenci bu kartlardan quiz istiyor. Bu, LEVEL kapsamındadır. Konu veya sınıf sormadan quiz oluştur. "
+                     "Yalnız bu kartların kavram ve anlamlarını ölç. Kelimelerin dilini koru. Öğrencinin istediği "
+                     "soru sayısına uy, belirtilmezse en fazla 12 karta birer soru hazırla. Tek kart varsa tek soru sor.")
     elif a.mode=="STUDY" and not homework(a.text):
         prompt+=FLASHCARD_FORMAT
     if a.notes:
@@ -236,9 +248,6 @@ def finalize(a,payload,value):
         return redirect_answer("LEVEL")
     if value.get("flashcards") is not None and a.mode!="STUDY":
         return redirect_answer("STUDY")
-    scope=value.get("scope",a.mode)
-    if scope!=a.mode:
-        return redirect_answer(scope if isinstance(scope,str) else "OTHER")
 
     if homework(a.text) and a.mode=="STUDY":
         parts=[value.get(k) for k in ("method","hint","attempt")]
@@ -257,6 +266,8 @@ def finalize(a,payload,value):
         result["refs"]=sorted(set(refs))
     elif a.mode=="STUDY" and value.get("course") in [x["id"] for x in payload["courses"]]:
         result["course"]=value["course"]
+    if a.deck_turn:
+        valid(value.get("quiz") is not None)
     if value.get("quiz") is not None:
         result["quiz"]=checked_quiz(value["quiz"])
     if value.get("flashcards") is not None and not homework(a.text):
@@ -266,7 +277,7 @@ def finalize(a,payload,value):
     return result
 
 def completion(a,payload):
-    return finalize(a,payload,generate(system(a),payload,a.model))
+    return finalize(a,payload,generate(system(a,payload["history"]),payload,a.model))
 
 def chat_context(c,me,key,a):
     # Rejected turns are visible in the UI but never define the next topic.
@@ -289,10 +300,19 @@ def chat_context(c,me,key,a):
                 break
     return topic,history
 
+def load_deck(c,owner,turn):
+    row=c.one("""SELECT t.answer FROM turns t JOIN threads h ON h.id=t.thread
+                 WHERE t.id=? AND t.owner=? AND h.owner=? AND h.mode='STUDY'
+                 AND t.state='done' AND t.source=''""",turn,owner,owner)
+    data=json.loads(row["answer"]).get("flashcards") if row else None
+    check(data,404,"Çalışma kartlarına erişilemiyor. Yeni bir sohbet başlatabilirsin.")
+    return FlashDeck.model_validate(data).model_dump()
+
 def begin(a:Turn,r:Request):
     """İsteği doğrular ve kaydeder. Sağlayıcıya gitmeden biten durumlarda ("early", yanıt) döner."""
     check(len(a.text)<=2000,413,"Mesajını kısaltıp tekrar deneyebilirsin.")
     valid(not a.source or a.mode=="STUDY")
+    valid(not a.deck_turn or (a.mode=="LEVEL" and not a.notes))
     key=a.thread or uid()
     with db(True) as c:
         u=member(c,r)
@@ -323,6 +343,18 @@ def begin(a:Turn,r:Request):
         if any(override_request(text) for text in fragments+note_text):
             return refuse("BLOCKED")
         topic,history=chat_context(c,me,key,a)
+        linked=c.one("SELECT deck_turn FROM quiz_decks WHERE thread=?",key) if a.mode=="LEVEL" else None
+        if linked:
+            current(not a.deck_turn or a.deck_turn==linked["deck_turn"])
+            if old or not history:
+                a.deck_turn=linked["deck_turn"]
+        elif a.deck_turn:
+            valid(not old and not a.thread)
+        deck=load_deck(c,me,linked["deck_turn"] if linked else a.deck_turn) if linked or a.deck_turn else None
+        if deck:
+            if any(override_request(v) for v in [deck["title"],*(v for card in deck["cards"] for v in card.values())]):
+                return refuse("BLOCKED")
+            topic=deck["title"]
         context=" ".join(fragments or note_text) or topic
         if not private and context and topic_mismatch(a.text,context):
             return refuse("OFF_TOPIC")
@@ -334,13 +366,21 @@ def begin(a:Turn,r:Request):
                  "courses":[] if a.mode!="STUDY" or docs else [{k:x[k] for k in ("id","title","step")} for x in rank(c,u)["picks"]],"passages":docs}
         if lesson: payload["lesson"]=lesson
         if topic: payload["topic"]=topic
+        if deck:
+            payload["study_deck"]=deck
+            while history and len(dump(payload))>14000:
+                history.pop(0)
         if a.notes: payload["sources"]=passages(c,u,a.notes,a.text)
 
+        offline=private and (not a.consent or os.getenv("SUPPORT_AI")!="true")
+        hold=None if offline else credits.reserve(c,me,credits.chat_cost(a,payload))
         if persist:
             current(not c.one("SELECT id FROM turns WHERE thread=? AND state='pending' AND id!=? AND created>?",key,a.id,now()-60))
             if not old and not a.thread:
                 title=titles[a.mode]+" · "+time.strftime("%H:%M") if private else a.text[:48]
+                if deck: title=("Quiz · "+deck["title"])[:48]
                 c.execute("INSERT INTO threads VALUES(?,?,?,?,?)",(key,me,a.mode,title,now()))
+                if deck:c.execute("INSERT INTO quiz_decks VALUES(?,?)",(key,a.deck_turn))
             c.execute("UPDATE threads SET updated=? WHERE id=?",(now(),key))
             c.execute("""INSERT INTO turns VALUES(?,?,?,?,'pending',NULL,?,?)
             ON CONFLICT(owner,id) DO UPDATE SET state='pending',created=excluded.created""",(a.id,me,key,a.text,now(),a.source))
@@ -402,20 +442,9 @@ def stream(a:Turn,r:Request):
         if not result:
             try:
                 tap=AnswerTap()
-                widget_started=False
-                widget={"LEVEL":"quiz","STUDY":"flashcards"}.get(a.mode)
-                pending_text=[]
-                for part in chunks(system(a),x["payload"],a.model):
+                for part in chunks(system(a,x["payload"]["history"]),x["payload"],a.model):
                     text=tap.feed(part)
-                    if widget and not widget_started and re.search(r'"' + widget + r'"\s*:\s*\{',tap.raw):
-                        widget_started=True
-                        yield line({"t":widget})
-                    if text and not homework(a.text):
-                        if re.search(r'^\s*\{\s*"scope"\s*:\s*"'+a.mode+'"',tap.raw):
-                            yield line({"t":"d","v":text})
-                        else:
-                            pending_text.append(text)
-
+                    if text:pending_text.append(text)
                 result=finalize(a,x["payload"],parse(tap.raw))
             except Exception as exc:
                 failed(a,exc); result=None
@@ -425,7 +454,8 @@ def stream(a:Turn,r:Request):
             return
         # A partial JSON prefix is not an authorization to display content.
         answer=turn.get("answer") or {}
-        if answer.get("quiz"): yield line({"t":"quiz"})
+        for widget in ("quiz","flashcards"):
+            if answer.get(widget):yield line({"t":widget})
         if not answer.get("local") and not homework(a.text) and "".join(pending_text)==answer.get("text"):
             for text in pending_text:
                 yield line({"t":"d","v":text})

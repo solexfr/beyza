@@ -6,7 +6,7 @@ import {QuestionText} from './question-text'
 import {Bell, Mentors, Quiz, Doc} from './icons'
 
 type Notice = {id:string,title:string,unread:number,result:number,created:number|null,offer?:Offer}
-type Offer = {id:string,unread:number,sender:boolean,state:string,created:number|null}
+type Offer = {channel:string,mentor:string,alias:string,id:string,unread:number,sender:boolean,state:string,created:number|null}
 type Result = {kind:string,day:string,score:number,body:string,answer:string,feedback:string,simplified:string}
 
 function elapsed(created:number) {
@@ -64,14 +64,15 @@ export function Inbox() {
     }
     poll()
     const timer=setInterval(poll,20000)
+    window.addEventListener('inbox-refresh',poll)
     window.addEventListener('focus',poll)
-    return ()=>{live=false;clearInterval(timer);window.removeEventListener('focus',poll)}
+    return ()=>{live=false;clearInterval(timer);window.removeEventListener('inbox-refresh',poll);window.removeEventListener('focus',poll)}
   },[visible])
 
   async function load(action?:string){
     setBusy(true);setError('');setResult(undefined)
     try {
-      if(action) await api(action,{})
+      if(action){await api(action,{});window.dispatchEvent(new Event('community-refresh'))}
       const data=await api('inbox')
       const messages:Notice[]=[...data.notices,...data.offers.map((o:Offer)=>({
         id:o.id,unread:o.unread,title:o.sender?'Mentorluk talebi':'Mentor daveti',result:0,created:o.created,offer:o
@@ -126,10 +127,15 @@ export function Inbox() {
                 <div className="notice-title"><h3>{ui(n.title)}</h3>
                   {n.created && <time dateTime={new Date(n.created*1000).toISOString()}>{elapsed(n.created)}</time>}
                 </div>
-                {n.result?<p>{ui("Öğretmenin değerlendirmeni onayladı. Puanını ve yanıtını inceleyebilirsin.")}</p>:o?<p>{offerText(o)}</p>:null}
+                {n.result?<p>{ui("Öğretmenin değerlendirmeni onayladı. Puanını ve yanıtını inceleyebilirsin.")}</p>:o?<p>{o.sender?o.alias:o.mentor} · {offerText(o)}</p>:null}
                 {n.title.startsWith("Ebeveyn bağlantısı")&&<Link to="/settings/family">{ui("Ebeveyn kontrolü")}</Link>}
                 {n.title.endsWith("Okul takibinde inceleyebilirsiniz.")&&<Link to="/school">{ui("Okul takibi")}</Link>}
                 {!!n.result && <button className="notice-action primary" onClick={()=>open(n)}>{ui("Sonucu görüntüle")}</button>}
+                {!n.result&&!o&&!!n.unread&&<button className="notice-action" onClick={()=>load('inbox/read/'+n.id)}>Okundu işaretle</button>}
+                {o&&<Link className="notice-action" onClick={()=>show(false)} to="/community/offers">Ayrıntılar</Link>}
+                {/ehberlik/.test(n.title)&&<Link onClick={()=>show(false)} to="/community/support">Rehberlik</Link>}
+                {n.title.startsWith("Kanal")&&<Link onClick={()=>show(false)} to="/community/joined">Kanallarım</Link>}
+                {n.title.startsWith("İnceleme")&&<Link onClick={()=>show(false)} to="/community/review">İncele</Link>}
                 {actionable && <>
                   <button className="notice-action primary" onClick={()=>load('offers/'+n.id+'/accept')}>{ui("Kabul et")}</button>
                   <button className="notice-action" onClick={()=>load('offers/'+n.id+'/decline')}>{ui("Reddet")}</button>

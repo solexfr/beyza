@@ -14,6 +14,7 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
 from contextlib import nullcontext
+from .support_guidance import support_guidance
 from .credits import charge, price
 from .chat import Mode, instructions
 from .core import check, db, member, now, profile, quota, valid
@@ -51,6 +52,7 @@ async def live(a:Offer,r:Request):
             "Kimlik ve iletişim bilgisi isteme. Ödev ve sınavların cevabını verme, ipucuyla yönlendir. "
             "Kayıtlarına erişimin yok. Araç çağırma. Sadece seçili modda kal. "
             +instructions[a.mode]+" Yanıt dili: "+lang+".")
+    if a.mode=="SUPPORT":prompt+=support_guidance()
     payload={"session":{"model":LIVE,"instructions":prompt,"store":False,
                        "audio":{"output":{"voice":VOICE}}},
              "transport":{"type":"webrtc","sdp":a.sdp}}

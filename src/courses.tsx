@@ -55,6 +55,7 @@ export function CourseCatalog({items,error,retry}:{items?:Resource[],error:strin
         return <article key={r.id} className="course-card">
           <div className="course-cover" style={{backgroundPosition:(index%3)*50+'% '+(index>=3?'91%':'9%')}}>
             <span><FormatIcon name={format(r)}/>{ui(format(r))}</span>
+            <span className="course-level">{ui(r.level)}</span>
             <span>{duration?duration+' sn':r.minutes+' dk okuma'}</span>
           </div>
           <div className="course-info"><span>{r.topic}</span><h2>{r.title}</h2>

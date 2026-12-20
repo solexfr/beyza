@@ -20,7 +20,7 @@ type Model = 'openai' | 'anthropic'
 type Depth = 'Kısa' | 'Orta' | 'Ayrıntılı'
 type Review = {picks:(number|null)[],text:string}
 type Answer = {text: string, credits?:number, switchTo?:Mode, review?:Review, quiz?: Quiz, flashcards?:Deck, course?: string, refs?: number[], local?: boolean, urgent?: boolean} | null
-type Row = {reviewing?:(number|null)[],reviewError?:string,id: string, text: string, state: 'pending' | 'done' | 'error' | 'removed', answer: Answer, problem?: string, live?: string, pendingWidget?: "quiz"|"flashcards", animate?: boolean}
+type Row = {deckTurn?:string,reviewing?:(number|null)[],reviewError?:string,id: string, text: string, state: 'pending' | 'done' | 'error' | 'removed', answer: Answer, problem?: string, live?: string, pendingWidget?: "quiz"|"flashcards", animate?: boolean}
 
 // Yanıt modları. Arayüz aynı sohbet olarak kalır; mod yalnız Beyza'nın yanıt verme biçimini (sunucudaki sistem
 // talimatını, server/chat.py MODES) değiştirir ve sohbetle birlikte saklanır. Yeni mod eklemek için iki listeye de ekle.
@@ -69,6 +69,8 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
   const input = useRef<HTMLTextAreaElement>(null), list = useRef<HTMLDivElement>(null), rec = useRef<any>(null)
   const local = useRef('') // bu görünümde yeni açılan görüşme: sunucudan yeniden yüklenmez
   const thread = useRef(cfg.thread); thread.current = cfg.thread
+  const queuedQuiz=useRef<Row|null>(null)
+  const lastDeck=useRef<string|undefined>(undefined)
   const busy = rows.some(r => r.state === 'pending')
   const [lang] = useLang()
   // Sohbete eklenen dosyalar: kişisel kaynak olur, bu sohbetteki mesajlarla modele gider.
@@ -116,12 +118,15 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
     const wantsQuiz = (s:string) => /(?:\bquiz|\btest\b|çoktan seçmeli|soru seti|soruluk|اختبار)/iu.test(s)
     const wantsCards=(s:string)=>/flash[ -]?cards?|fla(sh|ş)[ -]?kart|(?:çalışma|bilgi|kelime|tekrar|öyrənmə|yaddaş|söz) kart|بطاقات تعليمية/iu.test(s)
     const previous=rows.filter(r=>r.id!==row.id).at(-1)
-    const quizPending=cfg.mode==='LEVEL' && (wantsQuiz(row.text) || !!(previous && !previous.answer?.quiz && wantsQuiz(previous.text) && previous.answer?.text.includes('?')))
+    const deckTurn=row.deckTurn || (cfg.mode==='LEVEL' && !from && wantsQuiz(row.text) &&
+      /(?:\bbu(?:nu|ndan|nları|nlardan|nlar|rada)?\b|kart|flash|söz|kelime|öyrənd|öğrend|\bthese\b|\bthis\b|^quiz[?!. ]*$)/iu.test(row.text) ? lastDeck.current : undefined)
+    lastDeck.current=undefined
+    const quizPending=!!deckTurn || cfg.mode==='LEVEL' && (wantsQuiz(row.text) || !!(previous && !previous.answer?.quiz && wantsQuiz(previous.text) && previous.answer?.text.includes('?')))
     const cardsPending=cfg.mode==='STUDY' && (wantsCards(row.text) || (previous && !previous.answer?.flashcards && wantsCards(previous.text) && previous.answer?.text.includes('?')))
-    setRows(rs => [...rs.filter(r => r.id !== row.id), {...row, pendingWidget:quizPending?'quiz':cardsPending?'flashcards':undefined, state: 'pending', problem: undefined, live: undefined}])
+    setRows(rs => [...rs.filter(r => r.id !== row.id), {...row, deckTurn, pendingWidget:quizPending?'quiz':cardsPending?'flashcards':undefined, state: 'pending', problem: undefined, live: undefined}])
     try {
       const used = [...new Set([...notes, ...files.filter(x => x.id).map(x => x.id!)])].slice(-8)
-      const r = await stream('chat/stream', {id: row.id, text: row.text, mode: cfg.mode, model: cfg.model, depth: cfg.depth, language: lang, consent, thread: from, retry, notes: used},
+      const r = await stream('chat/stream', {id: row.id, text: row.text, mode: cfg.mode, model: cfg.model, depth: cfg.depth, language: lang, consent, thread: from, retry, notes: deckTurn?[]:used, deck_turn:deckTurn},
         part => setRows(rs => rs.map(x => x.id === row.id ? {...x, live: (x.live || '') + part, animate: true} : x)),
         ev => { adopt(ev.thread); onSaved?.() },
         pendingWidget => setRows(rs=>rs.map(x=>x.id===row.id?{...x,pendingWidget}:x)))
@@ -133,6 +138,18 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
       setRows(rs => rs.map(x => x.id === row.id ? {...x, state: 'error', live: undefined, problem: (e as Error).message} : x))
     }
   }
+
+  useEffect(()=>{
+    if(cfg.mode!=='LEVEL'||cfg.thread){
+      lastDeck.current=undefined
+      queuedQuiz.current=null
+      return
+    }
+    const pending=queuedQuiz.current
+    if(!pending)return
+    queuedQuiz.current=null
+    void ask(pending,false)
+  },[cfg.mode,cfg.thread])
 
   async function reviewQuiz(source:Row,picks:(number|null)[]) {
     const current=thread.current
@@ -165,6 +182,7 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
   }
 
   function fresh(mode = cfg.mode) {
+    lastDeck.current=undefined
     update({thread: '', mode}); setRows([]); setMenu(''); setNote(''); setFiles([]); input.current?.focus()
   }
 
@@ -224,10 +242,17 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
   const empty = rows.length === 0 && !loading
 
   // Mod değişince açık sohbet doluysa yeni sohbet başlar (her sohbetin tek modu vardır).
-  function switchMode(k: Mode) {
+  function switchMode(k: Mode, request?:Row) {
     if (k === cfg.mode) return
     setHistory(null); setConsent(false)
+    const study=cfg.mode==='STUDY' && k==='LEVEL'
+    const prior=request?rows.slice(0,rows.indexOf(request)):rows
+    const deck=study?prior.slice().reverse().find(r=>r.answer?.flashcards):undefined
     if (rows.length || cfg.thread) fresh(k); else update({mode: k})
+    lastDeck.current=deck?.id
+    if(deck && request){
+      queuedQuiz.current={id:crypto.randomUUID(),text:request.text,deckTurn:deck.id,state:'pending',answer:null}
+    }else if(request && !text.trim())setText(request.text)
   }
 
   return <div className="chat-view">
@@ -274,8 +299,7 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
             onClick={()=>{
               const target=r.answer?.switchTo
               if(!target) return
-              switchMode(target)
-              if(!text.trim()) setText(r.text)
+              switchMode(target,r)
               input.current?.focus()
             }}>{modeList.find(m=>m.key===r.answer?.switchTo)?.label} {ui("moduna geç")}</button>}
           {r.state === 'done' && r.answer?.flashcards && <Flashcards deck={r.answer.flashcards}/>}
@@ -303,6 +327,7 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
     <form className="bp-compose" onSubmit={send}>
       {note && <p className="bp-note" role="alert">{note}</p>}
       {user && notes.length > 0 && <p className="bp-using">{notes.length} {ui("kaynak bu sohbette kullanılıyor")}</p>}
+      {cfg.mode==='SUPPORT' && user && <Link className="text-link" to="/community/support" onClick={onLeave}>{lang==='Azərbaycanca'?'Mütəxəssisə müraciət et':'Bir uzmana ulaş'}</Link>}
       {cfg.mode === 'SUPPORT' && user && <label className="bp-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> {ui("Bu görüşmede mesajımı seçtiğim dış yapay zekâ sağlayıcısına göndermeyi kabul ediyorum.")}</label>}
       {matches.length > 0 && <div className="slash-menu" role="listbox" id="bp-slash" aria-label={ui("Eğik çizgi komutları")}>
         {matches.map((c, i) => <button key={c.cmd} type="button" role="option" id={'bp-cmd-' + i} aria-selected={i === pick} className={i === pick ? 'on' : ''} onMouseEnter={() => setPick(i)} onClick={() => run(c)}><code>{c.cmd}</code><span>{c.label}</span></button>)}
