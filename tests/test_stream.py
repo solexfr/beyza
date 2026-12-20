@@ -18,7 +18,7 @@ def test_answer_tap_decodes_partial_json_string():
 
 def test_stream_sends_deltas_then_saved_turn(monkeypatch):
     import server.chat as chat
-    parts = ['{"answer": "2 + 3', ' = 5. Örnek', ': elma.", "course": null, "refs": []}']
+    parts = ['{"scope":"STUDY","answer": "2 + 3', ' = 5. Örnek', ': elma.", "course": null, "refs": []}']
     monkeypatch.setattr(chat, "chunks", lambda s, p, m: iter(parts))
     s = user("s")
     res = s.post("/api/chat/stream", json=dict(id="akis-0001", mode="STUDY", text="2+3", depth="Kısa"))
@@ -39,11 +39,12 @@ def test_stream_sends_deltas_then_saved_turn(monkeypatch):
 
 def test_stream_invalid_output_ends_as_error_and_can_retry(monkeypatch):
     import server.chat as chat
-    monkeypatch.setattr(chat, "chunks", lambda s, p, m: iter(['{"answer": "bak www.ornek.com"}']))
+    monkeypatch.setattr(chat, "chunks", lambda s, p, m: iter(['{"scope": "STUDY", "answer": "bak www.ornek.com"}']))
     s = user("s")
     ev = events(s.post("/api/chat/stream", json=dict(id="akis-0002", mode="STUDY", text="link ver")))
     assert ev[-1]["t"] == "end" and ev[-1]["turn"]["state"] == "error"
-    monkeypatch.setattr(chat, "chunks", lambda s, p, m: iter(['{"answer": "Tamam."}']))
+    assert not any(x["t"] == "d" for x in ev)
+    monkeypatch.setattr(chat, "chunks", lambda s, p, m: iter(['{"scope": "STUDY", "answer": "Tamam."}']))
     ok = events(s.post("/api/chat/stream", json=dict(id="akis-0002", mode="STUDY", text="link ver", thread=ev[-1]["turn"]["thread"], retry=True)))
     assert ok[-1]["turn"]["state"] == "done" and ok[-1]["turn"]["answer"]["text"] == "Tamam."
 
@@ -58,7 +59,7 @@ def test_quiz_stream_persists_complete_card_and_rejects_invalid_key(monkeypatch)
     quiz = {"title":"TYT Matematik","questions":[
         {"stem":"2 + 3?", "options":["4","5"], "correct":1, "explanation":"Toplam 5."},
         {"stem":"4 - 1?", "options":["3","2"], "correct":0, "explanation":"Fark 3."}]}
-    monkeypatch.setattr(chat,"chunks",lambda *args: iter([json.dumps({"answer":"Başlayalım.","quiz":quiz})]))
+    monkeypatch.setattr(chat,"chunks",lambda *args: iter([json.dumps({"scope":"LEVEL","answer":"Başlayalım.","quiz":quiz})]))
     s=user("quiz")
     def ask(turn):
         return events(s.post("/api/chat/stream",json=dict(id=turn,mode="LEVEL",text="Matematik quiz hazırla")))
@@ -74,7 +75,7 @@ def test_quiz_review_is_private_and_repeatable(monkeypatch):
     import server.chat as chat
     q=dict(stem="2 + 3?",skill="Toplama",options=["4","5"],correct=1,explanation="5",feedback=["Bir eksik saymış olabilirsin.","Doğru."])
     quiz=dict(title="Matematik",questions=[q,q,q])
-    monkeypatch.setattr(chat,"chunks",lambda *args: iter([json.dumps(dict(answer="Başla",quiz=quiz))]))
+    monkeypatch.setattr(chat,"chunks",lambda *args: iter([json.dumps(dict(scope="LEVEL",answer="Başla",quiz=quiz))]))
     s=user("review")
     turn=events(s.post("/api/chat/stream",json=dict(id="review-1",mode="LEVEL",text="quiz")))[-1]["turn"]
     request=dict(turn=turn["id"],thread=turn["thread"],picks=[0,1,None])

@@ -42,7 +42,7 @@ def test_chat_uses_only_selected_own_sources(monkeypatch):
     seen = {}
     def fake(system, payload, model):
         seen.update(system=system, payload=payload)
-        return dict(answer="Notuna göre payda alttadır.")
+        return dict(scope="STUDY", answer="Notuna göre payda alttadır.")
     monkeypatch.setattr(chat, "generate", fake)
     a, b = user("a"), user("b")
     n = a.post("/api/me/sources", json=dict(kind="note", title="Kesir", body="Payda kesir çizgisinin altındaki sayıdır.")).json()
@@ -58,7 +58,8 @@ def test_thread_history_lists_all_modes_with_time():
     a = user("a")
     chat_gen = chat.generate
     try:
-        chat.generate = lambda s, p, m: dict(answer="Tamam.")
+        modes = iter(["STUDY", "LEVEL"])
+        chat.generate = lambda s, p, m: dict(scope=next(modes), answer="Tamam.")
         a.post("/api/chat/turns", json=dict(id="gecmis-0001", mode="STUDY", text="Kesirler"))
         a.post("/api/chat/turns", json=dict(id="gecmis-0002", mode="LEVEL", text="Seviyem"))
     finally:

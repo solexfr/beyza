@@ -38,7 +38,7 @@ def test_at64_hidden_topic_and_disallowed_video_cannot_enter_plan():
 
 def test_at65_removed_source_invalidates_citations_and_words(monkeypatch):
     import server.chat as chat
-    monkeypatch.setattr(chat, "generate", lambda s, p, m: dict(answer="Payda alttaki sayıdır.", refs=[2]))
+    monkeypatch.setattr(chat, "generate", lambda s, p, m: dict(scope="STUDY", answer="Payda alttaki sayıdır.", refs=[2]))
     t, r, s = user("t", "teacher"), user("r", "reviewer"), user("s")
     publish(t, r, "kesir-1")
     turn = s.post("/api/chat/turns", json=dict(id="kaynak-1", mode="STUDY", text="payda nedir", source="kesir-1", page=1)).json()
@@ -49,7 +49,7 @@ def test_at65_removed_source_invalidates_citations_and_words(monkeypatch):
     assert rows[0]["state"] == "removed" and rows[0]["answer"] is None
     assert s.get("/api/words", params=dict(pair="İngilizce-Türkçe")).json() == []
     # Kanıtta olmayan sayfa numarası atıf olarak gösterilmez.
-    monkeypatch.setattr(chat, "generate", lambda s_, p, m: dict(answer="Uydurma", refs=[99]))
+    monkeypatch.setattr(chat, "generate", lambda s_, p, m: dict(scope="STUDY", answer="Uydurma", refs=[99]))
     assert s.post("/api/chat/turns", json=dict(id="kaynak-2", mode="STUDY", text="pay", source="RK01")).json()["answer"]["text"] == chat.unverified
 
 
@@ -244,7 +244,7 @@ def test_at65_each_text_kind_cites_a_far_section(monkeypatch, kind):
     seen = []
     def model(system, payload, provider):
         seen.append(payload["passages"])
-        return dict(answer="Yanıt", refs=[3])
+        return dict(scope="STUDY", answer="Yanıt", refs=[3])
     monkeypatch.setattr(chat, "generate", model)
     t, r, s = user("t", "teacher"), user("r", "reviewer"), user("s")
     publish(t, r, "tur-1", kind=kind, content="Giriş bölümü\n---\nAra bölüm\n---\nUzak bölümde fotosentez anlatılır")
@@ -255,7 +255,7 @@ def test_at65_each_text_kind_cites_a_far_section(monkeypatch, kind):
 
 def test_at65_question_and_video_text_sources_cite_their_own_text(monkeypatch):
     import server.chat as chat
-    monkeypatch.setattr(chat, "generate", lambda s_, p, m: dict(answer="Yanıt", refs=[1]))
+    monkeypatch.setattr(chat, "generate", lambda s_, p, m: dict(scope="STUDY", answer="Yanıt", refs=[1]))
     t, r, s = user("t", "teacher"), user("r", "reviewer"), user("s")
     publish(t, r, "video-metin", kind="Video", video="dQw4w9WgXcQ", rights=["view", "index", "explain"],
             content="00:00 Giriş · 01:30 Kesirlerde payda")

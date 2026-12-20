@@ -99,7 +99,7 @@ def test_chat(monkeypatch):
     def model(system,payload,provider):
         calls.append(payload)
         if len(calls)==1: raise TimeoutError
-        return dict(answer="Örnek",course="K01",refs=[999])
+        return dict(scope="STUDY",answer="Örnek",course="K01",refs=[999])
     monkeypatch.setattr(chat,"generate",model)
     monkeypatch.setenv("SUPPORT_AI","false")
     a,b=user(),user("b")
