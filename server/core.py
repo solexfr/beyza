@@ -87,3 +87,6 @@ def quota(c,key,limit,period=60):
     q=c.one("SELECT * FROM quota WHERE id=?",key)
     if q['n']>limit: raise HTTPException(429,"Biraz sonra tekrar dene.",headers={"Retry-After":str(q["expires"]-t)})
 
+
+def sandbox_staff(u):
+    return bool(u.get("example") and u["id"] in ("sunum-inceleme","sunum-rehber"))

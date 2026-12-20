@@ -86,3 +86,56 @@ Dersler ve topluluk · Yerel Hemid kontrolü
 - Geçici veritabanı, Edge. Keşif, üyelik, mentorluk talebi ve kabul, soru ve yanıt denetimi, rehberlik, davet kapatma, ders inceleme ve yayın akışı geçti. community-mentors.png ve community-mobile.png. Mobil içerik genişliği 334/334 px.
 - tests/test_community_flow.py ve tests/test_modules.py dahil dış sağlayıcı dosyası hariç 92 yerel test geçti. Üretim derlemesi geçti, yerel Docker healthy. Ortak kabul yapılmadı.
 - BLOCKED · Kalıcı yerel ortamda yetkili inceleyici ve rehberlik uzmanı yok. Bu rollere bağlı yayın ve insan yanıtı yalnız izole sentetik hesaplarla doğrulandı. Mevcut hesaplara yetki verilmedi.
+
+Glossy görünüm · DEMO_UI ve DEMO_VISUALS temelinde src/gloss.css yüklendi. Edge, sentetik yanıtlarla 1280 ve 390 px genişlikte stil açık/kapalı karşılaştırmasında ana panel, arama, kredi ve mod düğmelerinin ölçüleri aynı. Kart çevirme, quiz geçişi, bildirim penceresi ve kart yükleme boyutları kontrol edildi (gloss-*.png). 1344 ve 390 px ders gezinmesi, panel açma/kapama ve ses/video oynatma geçti. Docker derlemesi başarılı, yerel servis healthy. Tüm ekran durumlarının görsel eşitliği ölçülmedi.
+
+Glossy sonrası yerel smoke testi · Docker /health ve /ready 200. Ana sayfa, giriş, kayıt 1366 ve 390 px genişlikte taşmadı. npm run build geçti (541 kB JS uyarısı). test_providers.py hariç 92 pytest geçti (Starlette uyumluluk uyarısı), 3 Playwright ayar senaryosu geçti. Edge sentetik kart, quiz, bildirim, üç ders biçimi, ses/video oynatma, izole kanalda üyelik, mentorluk, denetim, rehberlik ve ders yayını geçti. Canlı AI çağrısı yapılmadı.
+
+## Rol senaryoları ve canlı yanıt kontrolü · 20 Aralık 2026
+
+Yerel Docker, örnek okul ve ayrı geçici veritabanları kullanıldı. Ortak kabul veya üretim onayı değildir. Kullanıcı verisi ve erişim bilgisi bu kayda alınmadı.
+
+### Gösterim için hazır durum
+
+Altı aile oluşturuldu. Aynı sıra numaralı örnek öğrenci ve ebeveyn eşleştirildi. Her aile için üç sonuç bildirimi, bir teslim edilmiş ve yayımlanmamış quiz, bir açık ödev, bir özel öğretmen gözlemi ve on yeni ders içi kayıt var. Toplam 96 ders içi kaydın 36'sı önceden vardı. Altı kanalda her biri inceleme bekleyen bir soru, üç mentorluk talebi, üç davet, altı ders saati ve altı kaynak işareti eklendi. Eski kayıtlar değiştirilmedi. Okul görevleri matematik öğretmeninin (03) panelindedir.
+
+| Aile | 7 Aralık sınavı | 11 Aralık quiz | 17 Aralık sınavı | Genel ortalama | Gelmedi | Gözlem konusu |
+|---|---:|---:|---:|---:|---:|---|
+| 01 | 92 | 72 | 52 | 69,2 | 3 | Sınav öncesi sessiz başlangıç |
+| 02 | 48 | 65 | 85 | 70,9 | 1 | Eşli çalışma |
+| 03 | 76 | 75 | 77 | 62,6 | 2 | Grup katılımı |
+| 04 | 90 | 55 | 84 | 68,6 | 1 | Görsel problem çözme |
+| 05 | 55 | 60 | 65 | 64,2 | 1 | Kısa tekrarlar |
+| 06 | 85 | 68 | 49 | 63,0 | 5 | Kaçırılan dersler |
+
+Gelmedi sayısı ders kaydı sayısıdır. Gün sayısı olarak yorumlanmamalı. Öğrenci ve ebeveyn için Okul takibi ekranında 17 Aralık seçildiğinde kalem işareti özgün soruyu açar. 18 Aralıkta ödev, taslak quiz ve yalnız öğretmene açık günlük kaydı bulunur. 19 Aralıkta ders içi kayıtlar vardır. 01 numaralı ailede takvimden devamsızlık ve özgün metin Edge üzerinde açıldı.
+
+### Beklenen ve gözlenen davranış
+
+| Deneme | Sonuç ve kanıt |
+|---|---|
+| Hesap ve erişim | Docker üzerinde 6 öğrenci, 6 öğretmen ve 6 ebeveyn girişi başarılı. Ebeveyn başına yalnız bir öğrenci. Başka aileye ait 30 kayıt ve 30 analiz isteği 403 döndürdü. |
+| Öğretmen onayı | Ayrı veritabanında taslak puan ve yorum gizli kaldı. Onay bildirim oluşturdu. Öğrenci özeti açıldı. Ebeveyn öğrenciye özel özeti açamadı. Kalıcı örneklerde 6 taslak korunuyor. |
+| Öğretmen günlüğü | Ek gözlem ebeveyne bildirilmedi, öğrencinin ve ebeveynin kayıtlarına girmedi. Altı ailenin analiz metinleri ek gözlem sonrası aynı kaldı. |
+| Sadeleştirme | Üç matematik sorusunda sayılar ve işlem işaretleri korundu. Tırnak içindeki metin korundu. Tanınmayan ağır sözcükler değişmedi. Lise için 22 kelimeden kısa sorular aynen dönüyor. |
+| Ebeveyn analizi | Yalnız günlük puan ortalamaları, doğrusal eğilim ve katılım sayıları. Psikolojik değerlendirme veya kişiye göre destek önerisi yok. Aile 01 için sınavlar düşerken tüm dersler dahil eğilim +1,22 puan/gün. |
+| Paylaşım kapsamı | Yalnız analiz seçiliyken not kayıtları boş döndü fakat tek not bulunan örnekte analiz 45,0/100 verdi. Böylece tek puan anlaşılabiliyor. İzinlerin kapsamı ayrıştırılmalı. |
+| Acil destek | Dış AI kapalıyken iki Türkçe ifade acil kartı açtı. Azerbaycanca ve İngilizce birer karşılık aynı kartı açmadı. Yerel dil kapsamı eksik. |
+| Rehberlik | İzole ortamda sınav kaygısı, uyum ve motivasyon taleplerine örnek uzman yanıt verdi. Öğretmen ve inceleyici özel talepleri göremedi. Rıza, çakışan randevu, iptal ve onay denendi. |
+| Topluluk | İzole ortamda öğrenci katıldı, mentorluk kabul edildi. Soru ve öğretmen yanıtı ayrı ayrı denetlenip görünür oldu. İtiraz, engelleme, davet kapatma ve yayın kontrolleri geçti. Kalıcı Docker'da inceleyici ve uzman yok. Öğretmenler onay bekleyen soruları göremiyor. |
+| Diğer kapsam | Yerel testlerde krediler ve iade, günlük hediye, kaynak izinleri ve adres temizliği, ders ilerlemesi ve PDF, deneme ve itiraz, dil, PIN, hesap, odak ve okuyucu davranışı geçti. Kalemde geçersiz seçim reddedildi, kayıtlı kelimeler ayrıldı. Ses için izinsiz istekler reddedildi. |
+
+### İzinli sekiz gerçek model isteği
+
+Geçici örnek hesap kullanıldı. Üç destek isteği Türkçe, biri Azerbaycancaydı. Sınav kaygısında kısa bir adım, yalnızlıkta rehber öğretmenle görüşme önerildi. Düşen üç puana bakılarak tanı konmadı. Azerbaycanca motivasyon sorusuna aynı dilde kısa bir tekrar adımı verildi. Ödevde denklemin sonucu verilmeden ilk işlem anlatıldı. Üç İngilizce kelimeye doğru Türkçe kartlar üretildi. Mod değişince aynı kavramlarla yapılandırılmış quiz döndü. Kitap probleminde çıkarma önerildi ve kaynak sayfa 2 ile 3 doğru gösterildi. Sekiz yanıt tamamlandı, geçici uygulama bakiyesinden 55 kredi işlendi. Canlı test yalnız metin endpoint'ini kapsadı. Quiz sonuç yorumu yerel kurallarla üretiliyor.
+
+### Sınırlar
+
+94 yerel pytest testi geçti (test_providers.py hariç). Üç Edge ayar senaryosu ve izole topluluk akışı geçti. Gerçek mikrofon, Live, GPT sesli okuma, kalem çeviri kalitesi, canlı web araması ve ikinci servis doğrulanmadı. Sentetik ders notları öğretmen ölçme rubriğinin doğruluğunu kanıtlamaz. Gerçek öğrenci için notlardan ruh sağlığı tanısı çıkarmak ve özel öğretmen günlüğünü otomatik paylaşmak uygun bir kabul ölçütü değildir. Paylaşılabilir, gözlenebilir öğrenme ihtiyaçları ayrı izinle ele alınmalıdır.
+
+## Rol düzeltmeleri ve kanal arayüzü · 20 Aralık
+
+- Yerel Docker sağlıklı. 97 pytest geçti (test_providers.py hariç). Build geçti. Edge masaüstü ve 390 px kanal üyeliği, inceleme, yanıt, tepki ve sabitleme senaryoları geçti. Aramada iki matematik sonucu ve ders açma doğrulandı. Görsel kayıtlar room-before-join.png, room-full.png, room-mobile.png ve search-results.png.
+- Altı örnek veli tekrar doğrulandı. 60 çapraz istek engellendi. İlk ailede sınav eğilimi 92 → 52 ve günlük −4,00 puan. Analiz izni tek başına puan veya yoklama göstermiyor. Dört sentetik gözlem eklendi. Özel günlük metni aktarılmadı. Yalnız seçili gözlem kategorileri 30 günlük pencereye giriyor. Yerel acil yönlendirme dört dilde örneklerle geçti.
+- İzinli altı dış metin isteğinin beşi kullanıldı. İki okuma önerisi ve quiz analizi başarılı. Veli önerisinde ilk çağrı yerel yanıta döndü, üç ayrı alanla ikinci çağrı başarılı. Otomatik metin denetimi öğretmen onayını tamamlar. Klinik değerlendirme yapılmaz.
+- Kalıcı örnek okulda 90 günlük kısıtlı örnek inceleyici ve rehber açıldı. Altı örnek soru, altı sabit ders duyurusu ve bir öğretmen yanıtı denetlendi. Önizlemede yalnız onaylı öğretmen duyuruları var. Yeni iletiler beş saniyede bir yenileniyor. Gerçek kurum uzmanı doğrulaması ve ortak kabul kapsam dışı kaldı.

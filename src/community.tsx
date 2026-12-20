@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   Link,
   NavLink,
@@ -10,6 +10,7 @@ import { api } from "./api";
 import { AppShell } from "./dashboard";
 import { useSession } from "./session";
 import {
+  Close,
   Check,
   Mentors,
   Doc,
@@ -45,6 +46,9 @@ type Mentor = {
   slots: Slot[];
 };
 type Post = {
+  created?: number;
+  resource?: string;
+  reactions: { icon: string; n: number; mine: boolean }[];
   id: string;
   mine: boolean;
   teacher: boolean;
@@ -54,6 +58,9 @@ type Post = {
   body: string;
 };
 type Channel = Mentor & {
+  total: number;
+  pinned?: string;
+  viewers: { alias: string; mine: boolean; online: boolean }[];
   muted: boolean;
   posts: Post[];
   members: { owner: string; alias: string }[];
@@ -145,6 +152,19 @@ function Hub() {
   };
   const url = paths[tab];
   useEffect(() => {
+    if (!channel) return;
+    const t = setInterval(() => {
+      if (!document.hidden && !busy) reload((i) => i + 1);
+    }, 5000);
+    return () => clearInterval(t);
+  }, [channel, busy]);
+  useEffect(() => {
+    if (message && channel) {
+      const t = setTimeout(() => say(""), 3000);
+      return () => clearTimeout(t);
+    }
+  }, [message, channel]);
+  useEffect(() => {
     let active = true;
     if (!url) return;
     api(url).then(
@@ -215,7 +235,7 @@ function Hub() {
   ] as const;
   if (!url) return <Navigate to="/community" replace />;
   return (
-    <div className="cm">
+    <div className={channel ? "cm cm-room" : "cm"}>
       <nav aria-label="Topluluk">
         <h2>Topluluk</h2>
         {menu.map(([id, name, Icon]) => (
@@ -487,7 +507,9 @@ function Identity({ m }: { m: Mentor }) {
       <div className="cm-row">
         <span className="cm-avatar">{m.specialty?.[0] || m.name[0]}</span>
         <div>
-          <h2>{m.name}</h2>
+          <h2>
+            <Link to={"/community/channel/" + m.id}>{m.name}</Link>
+          </h2>
           <small>{m.institution}</small>
         </div>
       </div>
@@ -634,225 +656,638 @@ function Slots({
     </>
   );
 }
+function PinIcon() {
+  return (
+    <svg
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M15 3l6 6-3 1-4 4-.5 5L5 10.5l5-.5 4-4zM9 15l-6 6" />
+    </svg>
+  );
+}
 function ChannelPage({ data: d, run }: { data: Channel; run: Run }) {
-  const { user } = useSession();
+  const { user } = useSession(),
+    loc = useLocation();
   const own = d.id === user!.id,
     joined = d.state === "joined",
     blocked = d.state === "blocked",
-    path = "channels/" + d.id + "/";
+    can = own || joined;
+  const path = "channels/" + d.id + "/",
+    action = "channel-actions/" + d.id + "/";
+  const [info, toggle] = useState(() => window.innerWidth > 850),
+    [menu, open] = useState(false);
+  const [text, edit] = useState(""),
+    [file, attach] = useState(""),
+    [reply, setReply] = useState(""),
+    [find, search] = useState(false),
+    [filter, setFilter] = useState("");
+  const [dismiss, hide] = useState(""),
+    [extras, expand] = useState(false),
+    [emoji, pick] = useState(false);
   const [resource, show] = useState<{
       title: string;
       pages: string[];
       video: string;
     }>(),
     [err, fail] = useState("");
-  function post(p: Post) {
+  const feed = useRef<HTMLDivElement>(null),
+    near = useRef(true),
+    [more, jump] = useState(false);
+  const pin = d.posts.find((x) => x.id === d.pinned),
+    target = d.posts.find((x) => x.id === reply);
+  const query = (find ? filter : new URLSearchParams(loc.search).get("q") || "")
+    .trim()
+    .toLocaleLowerCase("tr");
+  const posts = d.posts.filter((x) =>
+    (x.body + " " + (x.teacher ? d.name : x.alias))
+      .toLocaleLowerCase("tr")
+      .includes(query),
+  );
+  const attachments = d.links.filter((l) =>
+    d.posts.some((p) => p.resource === l.id),
+  );
+  function end() {
+    const f = feed.current;
+    if (f) {
+      f.scrollTop = f.scrollHeight;
+      near.current = true;
+      jump(false);
+    }
+  }
+  useEffect(() => {
+    if (near.current) end();
+    else jump(true);
+  }, [d.posts.at(-1)?.id]);
+  useEffect(() => {
+    if (!can) return;
+    const ping = () => {
+      if (!document.hidden) void api(action + "presence", {}).catch(() => {});
+    };
+    ping();
+    const timer = setInterval(ping, 20000);
+    return () => clearInterval(timer);
+  }, [can, action]);
+  function material(l: Material) {
     return (
-      <div key={p.id} className={p.parent ? "cm-reply" : "cm-question"}>
-        <small>
-          {p.teacher ? "Eğitmen" : p.mine ? "Sen" : p.alias || "Öğrenci"} ·{" "}
-          {statuses[p.status]}
-        </small>
-        <p>{p.body}</p>
-        {p.mine ? (
-          <div className="cm-row">
-            <button
-              onClick={() =>
-                run("review/posts/" + p.id + "/withdraw", {
-                  body: "Geri çekildi",
-                })
-              }
-            >
-              Geri çek
-            </button>
-            {p.status === "hidden" && (
-              <Report kind="post" id={p.id} run={run} label="İtiraz et" />
-            )}
-          </div>
+      <div className="room-file" key={l.id}>
+        <Doc size={17} />
+        {l.id.startsWith("sunum-ders-") ? (
+          <Link to={"/courses/" + l.id}>{l.title}</Link>
         ) : (
-          <Report kind="post" id={p.id} run={run} />
+          <button
+            onClick={async () => {
+              try {
+                fail("");
+                show(await api("resources/" + l.id));
+                toggle(true);
+              } catch (e) {
+                fail((e as Error).message);
+              }
+            }}
+          >
+            {l.title}
+          </button>
         )}
       </div>
     );
   }
-  return (
+  async function submit() {
+    const msg = text.trim();
+    if (msg.length < 3) return;
+    if (
+      await run(
+        "posts/" + d.id,
+        { body: msg, parent: target?.id || "", resource: file },
+        target
+          ? "Yanıtın incelemeye gönderildi."
+          : "Sorun incelemeye gönderildi.",
+      )
+    ) {
+      edit("");
+      attach("");
+      setReply("");
+      expand(false);
+      pick(false);
+      near.current = true;
+    }
+  }
+  const summary = (
+    <small>
+      {d.total} Üye
+      {can && (
+        <>
+          {" "}
+          · {d.viewers.filter((x) => x.online).length} Çevrim içi <i />
+        </>
+      )}
+    </small>
+  );
+  const actions = (
     <>
-      <Link to="/community">
-        <Arrow direction="left" /> Tüm mentorlar
-      </Link>
-      <section>
-        <Identity m={d} />
-        <div className="cm-row">
-          {own ? (
-            <Link to="/settings/community">Kanal ayarları</Link>
-          ) : blocked ? (
-            <button onClick={() => run(path + "unblock")}>Engeli kaldır</button>
-          ) : (
+      {own ? (
+        <Link to="/settings/community">Kanal ayarları</Link>
+      ) : blocked ? (
+        <button onClick={() => run(path + "unblock")}>Engeli kaldır</button>
+      ) : (
+        <>
+          {joined && (
             <>
-              {!joined ? (
-                <button
-                  className="cm-primary"
-                  onClick={() => run(path + "join", {}, "Kanala katıldın.")}
-                >
-                  Kanala katıl
-                </button>
+              {d.offer &&
+              ["asked", "offered", "accepted", "rejected"].includes(
+                d.offer.state,
+              ) ? (
+                <Link to="/community/offers">
+                  {statuses[d.offer.state]} · Taleplerim
+                </Link>
+              ) : !user!.profile.invites ? (
+                <Link to="/settings/community">Mentor davetlerini aç</Link>
               ) : (
-                <>
-                  {d.offer &&
-                  ["asked", "offered", "accepted", "rejected"].includes(
-                    d.offer.state,
-                  ) ? (
-                    <Link to="/community/offers">
-                      {statuses[d.offer.state]} · Taleplerim
-                    </Link>
-                  ) : !user!.profile.invites ? (
-                    <Link to="/settings/community">Mentor davetlerini aç</Link>
-                  ) : (
-                    d.available &&
-                    !d.muted && (
-                      <button
-                        className="cm-primary"
-                        onClick={() =>
-                          run(path + "request", {}, "Talebin mentora iletildi.")
-                        }
-                      >
-                        İletişim talep et
-                      </button>
-                    )
-                  )}
+                d.available &&
+                !d.muted && (
                   <button
-                    onClick={() => run(path + (d.muted ? "unmute" : "mute"))}
-                  >
-                    {d.muted ? "Sesi aç" : "Sessize al"}
-                  </button>
-                  <button
+                    className="cm-primary"
                     onClick={() =>
-                      run(path + "leave", {}, "Kanaldan ayrıldın.")
+                      run(path + "request", {}, "Talebin mentora iletildi.")
                     }
                   >
-                    Kanaldan ayrıl
+                    İletişim talep et
                   </button>
-                </>
+                )
               )}
-              <button
-                onClick={() => run(path + "block", {}, "Kanal engellendi.")}
-              >
-                Engelle
+              <button onClick={() => run(path + (d.muted ? "unmute" : "mute"))}>
+                {d.muted ? "Sesi aç" : "Sessize al"}
               </button>
-              <Report kind="channel" id={d.id} run={run} />
+              <button
+                onClick={() => run(path + "leave", {}, "Kanaldan ayrıldın.")}
+              >
+                Kanaldan ayrıl
+              </button>
             </>
           )}
-        </div>
-      </section>
-      {!blocked && (
-        <div className="cm-columns">
-          <div>
-            <section>
-              <h2>Soru ve cevaplar</h2>
-              {joined && (
-                <>
-                  <p>
-                    Yalnızca dersle ilgili sorular gönder. İletişim bilgisi veya
-                    özel bilgi yazma. Gönderiler incelemeden sonra yayınlanır.
-                  </p>
-                  <Form
-                    label="Soru gönder"
-                    send={(body) =>
-                      run(
-                        "posts/" + d.id,
-                        { body },
-                        "Sorun incelemeye gönderildi.",
-                      )
-                    }
-                  />
-                </>
-              )}
-              {!joined && !own ? (
-                <p>Soruları görmek ve paylaşmak için kanala katıl.</p>
-              ) : (
-                !d.posts.length && <p>Henüz yayınlanmış bir soru yok.</p>
-              )}
-              {d.posts
-                .filter((p) => !p.parent)
-                .map((p) => (
-                  <div key={p.id}>
-                    {post(p)}
-                    {d.posts.filter((x) => x.parent === p.id).map(post)}
-                    {own && (
-                      <details>
-                        <summary>Yanıtla</summary>
-                        <Form
-                          label="Yanıt gönder"
-                          send={(body) =>
-                            run(
-                              "posts/" + d.id,
-                              { body, parent: p.id },
-                              "Yanıtın incelemeye gönderildi.",
-                            )
-                          }
-                        />
-                      </details>
-                    )}
-                  </div>
-                ))}
-            </section>
-            {own && (
-              <section>
-                <h2>Mentorluk daveti</h2>
-                <p>
-                  İsim ve iletişim bilgileri gizlidir. Yalnız uygun üyeler
-                  gösterilir.
-                </p>
-                {!d.available ? (
-                  <Link to="/settings/community">Uygunluğu aç</Link>
-                ) : !d.members.length ? (
-                  <p>Davet edilebilir üye yok.</p>
-                ) : (
-                  d.members.map((m) => (
-                    <div className="cm-row" key={m.owner}>
-                      {m.alias}
-                      <button
-                        onClick={() =>
-                          run(
-                            path + "invite?target=" + encode(m.owner),
-                            {},
-                            "Davet gönderildi.",
-                          )
-                        }
-                      >
-                        Davet et
-                      </button>
-                    </div>
-                  ))
-                )}
-              </section>
-            )}
+          <button onClick={() => run(path + "block", {}, "Kanal engellendi.")}>
+            Engelle
+          </button>
+          <Report kind="channel" id={d.id} run={run} />
+        </>
+      )}
+    </>
+  );
+  return (
+    <div className={"room" + (info ? " has-info" : "")}>
+      <div className="room-main">
+        <header className="room-top">
+          <Link to="/community" aria-label="Tüm mentorlar">
+            <Arrow direction="left" />
+          </Link>
+          <button className="room-name" onClick={() => toggle(!info)}>
+            <span>#</span>
+            <div>
+              {d.name}
+              {summary}
+            </div>
+          </button>
+          <button
+            aria-label="Mesaj ara"
+            onClick={() => {
+              search(!find);
+              setFilter("");
+            }}
+          >
+            <Search />
+          </button>
+          <button
+            aria-label="Kanal bilgisi"
+            aria-expanded={info}
+            onClick={() => toggle(!info)}
+          >
+            <Mentors />
+          </button>
+          {joined && (
+            <button
+              aria-label={d.muted ? "Sesi aç" : "Sessize al"}
+              aria-pressed={!!d.muted}
+              onClick={() => run(path + (d.muted ? "unmute" : "mute"))}
+            >
+              <Bell size={19} />
+            </button>
+          )}
+          {pin && (
+            <button
+              aria-label="Sabitlenen mesaja git"
+              onClick={() => {
+                hide("");
+                document
+                  .getElementById("msg-" + pin.id)
+                  ?.scrollIntoView({ block: "center" });
+              }}
+            >
+              <PinIcon />
+            </button>
+          )}
+          <button
+            aria-label="Kanal seçenekleri"
+            aria-expanded={menu}
+            onClick={() => open(!menu)}
+          >
+            •••
+          </button>
+          {menu && (
+            <div className="room-pop">
+              <button aria-label="Kapat" onClick={() => open(false)}>
+                <Close />
+              </button>
+              {actions}
+            </div>
+          )}
+        </header>
+        {find && (
+          <input
+            autoFocus
+            className="room-filter"
+            aria-label="Mesajlarda ara"
+            placeholder="Mesajlarda ara…"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        )}
+        {pin && dismiss !== pin.id && (
+          <div className="room-pin">
+            <PinIcon />
+            <button
+              onClick={() =>
+                document
+                  .getElementById("msg-" + pin.id)
+                  ?.scrollIntoView({ block: "center" })
+              }
+            >
+              Sabitlenen Mesaj<small>{pin.body}</small>
+            </button>
+            <button aria-label="Sabiti gizle" onClick={() => hide(pin.id)}>
+              <Close />
+            </button>
           </div>
-          <div>
-            <section>
-              <h2>Dersler ve kaynaklar</h2>
-              {!d.links.length && <p>Yayınlanmış kaynak yok.</p>}
-              {d.links.map((l) => (
-                <div key={l.id} className="cm-resource">
-                  <small>
-                    {format(l.kind)} · {l.level}
-                  </small>
-                  {l.id.startsWith("sunum-ders-") ? (
-                    <Link to={"/courses/" + l.id}>{l.title}</Link>
-                  ) : (
+        )}
+        <div
+          className="room-feed"
+          ref={feed}
+          onScroll={(e) => {
+            const f = e.currentTarget;
+            near.current = f.scrollHeight - f.scrollTop - f.clientHeight < 60;
+            if (near.current) jump(false);
+          }}
+        >
+          {!can && !d.posts.length ? (
+            <div className="room-preview">
+              <span className="cm-avatar">{d.specialty[0] || d.name[0]}</span>
+              <h2>{d.name}</h2>
+              <p>
+                {d.specialty} · {d.institution}
+              </p>
+              {summary}
+              <p>
+                {blocked
+                  ? "Kanalı engelledin."
+                  : "Mesajları görmek ve soru sormak için kanala katıl."}
+              </p>
+              {!blocked && d.links.map(material)}
+            </div>
+          ) : !posts.length ? (
+            <p className="room-empty">
+              {query
+                ? "Mesaj bulunamadı."
+                : "Henüz mesaj yok. İlk paylaşımı sen yap."}
+            </p>
+          ) : (
+            posts.map((p) => {
+              const name = p.teacher
+                ? d.name
+                : p.mine
+                  ? "Sen"
+                  : p.alias || "Üye";
+              const parent = d.posts.find((x) => x.id === p.parent);
+              return (
+                <article id={"msg-" + p.id} key={p.id}>
+                  <span className="cm-avatar">
+                    {p.teacher ? d.name[0] : p.alias?.slice(-2)}
+                  </span>
+                  <div>
+                    <div className="room-author">
+                      {name}{" "}
+                      <small>
+                        {p.created
+                          ? new Date(p.created * 1000).toLocaleTimeString(
+                              "tr",
+                              { hour: "2-digit", minute: "2-digit" },
+                            )
+                          : ""}
+                        {p.status !== "published" && " · " + statuses[p.status]}
+                      </small>
+                    </div>
+                    {parent && <blockquote>{parent.body}</blockquote>}
+                    <p>{p.body}</p>
+                    {d.links.filter((l) => l.id === p.resource).map(material)}
+                    <div className="room-tools" hidden={!can}>
+                      {can && p.status === "published" && (
+                        <>
+                          {["❤️", "👏", "👍"].map((icon) => {
+                            const hit = p.reactions.find(
+                              (r) => r.icon === icon,
+                            );
+                            return (
+                              <button
+                                key={icon}
+                                aria-label={icon}
+                                aria-pressed={!!hit?.mine}
+                                onClick={() =>
+                                  run(
+                                    action + "react",
+                                    { post: p.id, icon: hit?.mine ? "" : icon },
+                                    "",
+                                  )
+                                }
+                              >
+                                {icon} {hit?.n}
+                              </button>
+                            );
+                          })}
+                          {own && !p.parent && !p.mine && (
+                            <button
+                              onClick={() => {
+                                setReply(p.id);
+                                document
+                                  .querySelector<HTMLTextAreaElement>(
+                                    ".room-write textarea",
+                                  )
+                                  ?.focus();
+                              }}
+                            >
+                              Yanıtla
+                            </button>
+                          )}
+                          {own && (
+                            <button
+                              onClick={() =>
+                                run(action + "pin", {
+                                  post: d.pinned === p.id ? "" : p.id,
+                                })
+                              }
+                            >
+                              {d.pinned === p.id
+                                ? "Sabitlemeyi kaldır"
+                                : "Sabitle"}
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {p.mine ? (
+                        <>
+                          <button
+                            onClick={() =>
+                              run("review/posts/" + p.id + "/withdraw", {
+                                body: "Geri çekildi",
+                              })
+                            }
+                          >
+                            Geri çek
+                          </button>
+                          {p.status === "hidden" && (
+                            <Report
+                              kind="post"
+                              id={p.id}
+                              run={run}
+                              label="İtiraz et"
+                            />
+                          )}
+                        </>
+                      ) : (
+                        <Report kind="post" id={p.id} run={run} />
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+        <footer className="room-bottom">
+          {more && (
+            <button className="room-down" onClick={end}>
+              Yeni mesajlar <Arrow direction="right" />
+            </button>
+          )}
+          {!can ? (
+            <button
+              className="room-join"
+              onClick={() =>
+                run(
+                  path + (blocked ? "unblock" : "join"),
+                  {},
+                  blocked ? "Engel kaldırıldı." : "Kanala katıldın.",
+                )
+              }
+            >
+              <Plus />
+              {blocked ? "Engeli kaldır" : "Kanala Katıl"}
+            </button>
+          ) : (
+            <>
+              {target && (
+                <button onClick={() => setReply("")}>
+                  Yanıt · {target.body.slice(0, 75)} <Close />
+                </button>
+              )}
+              {extras && (
+                <select
+                  aria-label="Kaynak ekle"
+                  value={file}
+                  onChange={(e) => attach(e.target.value)}
+                >
+                  <option value="">Kaynak seç</option>
+                  {d.links.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {emoji && (
+                <div>
+                  {["🙂", "👍", "👏", "❤️", "💡", "❓"].map((x) => (
                     <button
-                      onClick={async () => {
-                        try {
-                          fail("");
-                          show(await api("resources/" + l.id));
-                        } catch (e) {
-                          fail((e as Error).message);
-                        }
+                      key={x}
+                      onClick={() => edit((v) => (v + x).slice(0, 800))}
+                    >
+                      {x}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="room-write">
+                <div>
+                  {!!d.links.length && (
+                    <button
+                      aria-label="Kaynak ekle"
+                      onClick={() => {
+                        expand(!extras);
+                        attach("");
                       }}
                     >
-                      {l.title}
+                      <Plus />
                     </button>
                   )}
+                  <textarea
+                    rows={1}
+                    maxLength={800}
+                    value={text}
+                    onChange={(e) => edit(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        !e.shiftKey &&
+                        !e.nativeEvent.isComposing
+                      ) {
+                        e.preventDefault();
+                        void submit();
+                      }
+                    }}
+                    aria-label={target ? "Yanıt gönder" : "Soru gönder"}
+                    placeholder="Mesajınızı buraya yazın…"
+                  />
+                  <button aria-label="Emoji" onClick={() => pick(!emoji)}>
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    >
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M8 14q4 5 8 0M9 9v2m6-2v2" />
+                    </svg>
+                  </button>
+                </div>
+                <button
+                  className="room-send"
+                  disabled={text.trim().length < 3}
+                  aria-label={target ? "Yanıt gönder" : "Soru gönder"}
+                  onClick={submit}
+                >
+                  <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinejoin="round"><path d="M21 3 3 11l8 2 2 8zM11 13 21 3"/></svg>
+                </button>
+              </div>
+              <small>
+                Yalnızca dersle ilgili yazın. Mesajlar incelemeden sonra
+                yayınlanır.
+              </small>
+            </>
+          )}
+        </footer>
+      </div>
+      {info && (
+        <aside className="room-info">
+          <header>
+            <h2>Kanal Bilgisi</h2>
+            <button aria-label="Bilgileri kapat" onClick={() => toggle(false)}>
+              <Close />
+            </button>
+          </header>
+          <section>
+            <div className="room-details">
+              # {d.name}
+              {summary}
+              <p>
+                {d.specialty} · {d.institution}
+              </p>
+              {d.example && <small>Örnek eğitmen</small>}
+            </div>
+            <div className="room-actions">{actions}</div>
+          </section>
+          {can && (
+            <>
+              <section>
+                <h3>Sabitlenenler ({pin ? 1 : 0})</h3>
+                {pin ? (
+                  <button
+                    onClick={() => {
+                      hide("");
+                      document
+                        .getElementById("msg-" + pin.id)
+                        ?.scrollIntoView({ block: "center" });
+                    }}
+                  >
+                    {pin.body}
+                  </button>
+                ) : (
+                  <small>Sabitlenen mesaj yok.</small>
+                )}
+              </section>
+              <section>
+                <h3>Üyeler ({d.total})</h3>
+                {d.viewers.map((v) => (
+                  <div className="room-member" key={v.alias}>
+                    <span className="cm-avatar">
+                      {v.alias.startsWith("Üye ")
+                        ? v.alias.slice(-2)
+                        : v.alias[0]}
+                      {v.online && <i />}
+                    </span>
+                    {v.alias}
+                    {v.mine && " (Sen)"}
+                  </div>
+                ))}
+              </section>
+              <section>
+                <h3>Paylaşılan Dosyalar ({attachments.length})</h3>
+                {attachments.map(material)}
+              </section>
+            </>
+          )}
+          {own && (
+            <section>
+              <h2>Mentorluk daveti</h2>
+              <p>
+                İsim ve iletişim bilgileri gizlidir. Yalnız uygun üyeler
+                gösterilir.
+              </p>
+              {!d.available ? (
+                <Link to="/settings/community">Uygunluğu aç</Link>
+              ) : !d.members.length ? (
+                <p>Davet edilebilir üye yok.</p>
+              ) : (
+                d.members.map((m) => (
+                  <div className="cm-row" key={m.owner}>
+                    {m.alias}
+                    <button
+                      onClick={() =>
+                        run(
+                          path + "invite?target=" + encode(m.owner),
+                          {},
+                          "Davet gönderildi.",
+                        )
+                      }
+                    >
+                      Davet et
+                    </button>
+                  </div>
+                ))
+              )}
+            </section>
+          )}
+
+          {!blocked && (
+            <section>
+              <h3>Dersler ve kaynaklar</h3>
+              {d.links.map((l) => (
+                <div key={l.id}>
+                  {material(l)}
                   <Report kind="resource" id={l.id} run={run} />
                 </div>
               ))}
@@ -880,10 +1315,10 @@ function ChannelPage({ data: d, run }: { data: Channel; run: Run }) {
                 <Slots list={d.slots} run={run} edit={own} links={d.links} />
               )}
             </section>
-          </div>
-        </div>
+          )}
+        </aside>
       )}
-    </>
+    </div>
   );
 }
 function Offers({

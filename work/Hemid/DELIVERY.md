@@ -108,3 +108,16 @@ Dersler ve topluluk · Yerel Hemid kontrolü
 - Geçici veritabanı, Edge. Keşif, üyelik, mentorluk talebi ve kabul, soru ve yanıt denetimi, rehberlik, davet kapatma, ders inceleme ve yayın akışı geçti. community-mentors.png ve community-mobile.png. Mobil içerik genişliği 334/334 px.
 - tests/test_community_flow.py ve tests/test_modules.py dahil dış sağlayıcı dosyası hariç 92 yerel test geçti. Üretim derlemesi geçti, yerel Docker healthy. Ortak kabul yapılmadı.
 - BLOCKED · Kalıcı yerel ortamda yetkili inceleyici ve rehberlik uzmanı yok. Bu rollere bağlı yayın ve insan yanıtı yalnız izole sentetik hesaplarla doğrulandı. Mevcut hesaplara yetki verilmedi.
+
+Glossy görünüm · DEMO_UI ve DEMO_VISUALS temelinde src/gloss.css yüklendi. Edge, sentetik yanıtlarla 1280 ve 390 px genişlikte stil açık/kapalı karşılaştırmasında ana panel, arama, kredi ve mod düğmelerinin ölçüleri aynı. Kart çevirme, quiz geçişi, bildirim penceresi ve kart yükleme boyutları kontrol edildi (gloss-*.png). 1344 ve 390 px ders gezinmesi, panel açma/kapama ve ses/video oynatma geçti. Docker derlemesi başarılı, yerel servis healthy. Tüm ekran durumlarının görsel eşitliği ölçülmedi.
+
+Glossy sonrası yerel smoke testi · Docker /health ve /ready 200. Ana sayfa, giriş, kayıt 1366 ve 390 px genişlikte taşmadı. npm run build geçti (541 kB JS uyarısı). test_providers.py hariç 92 pytest geçti (Starlette uyumluluk uyarısı), 3 Playwright ayar senaryosu geçti. Edge sentetik kart, quiz, bildirim, üç ders biçimi, ses/video oynatma, izole kanalda üyelik, mentorluk, denetim, rehberlik ve ders yayını geçti. Canlı AI çağrısı yapılmadı.
+
+20 Aralık · Örnek aile ve rol kontrolleri. server/sample_scenarios.py ve tests/test_sample_scenarios.py eklendi. Altı ebeveyn, 18 sonuç ve altı bekleyen kanal sorusu dahil örnekler yüklendi. 94 yerel test, üç Edge ayar testi ve sekiz izinli dış metin isteği tamamlandı. PRODUCT_CHECKS.md son bölümünde riskler ve sınırlar kaydedildi. Yerel inceleyici ve uzman bağımlılığı sürüyor. Otomatik tanı veya rol yükseltme yapılmadı.
+
+## Rol düzeltmeleri ve kanal arayüzü · 20 Aralık
+
+- Yerel Docker sağlıklı. 97 pytest geçti (test_providers.py hariç). Build geçti. Edge masaüstü ve 390 px kanal üyeliği, inceleme, yanıt, tepki ve sabitleme senaryoları geçti. Aramada iki matematik sonucu ve ders açma doğrulandı. Görsel kayıtlar room-before-join.png, room-full.png, room-mobile.png ve search-results.png.
+- Altı örnek veli tekrar doğrulandı. 60 çapraz istek engellendi. İlk ailede sınav eğilimi 92 → 52 ve günlük −4,00 puan. Analiz izni tek başına puan veya yoklama göstermiyor. Dört sentetik gözlem eklendi. Özel günlük metni aktarılmadı. Yalnız seçili gözlem kategorileri 30 günlük pencereye giriyor. Yerel acil yönlendirme dört dilde örneklerle geçti.
+- İzinli altı dış metin isteğinin beşi kullanıldı. İki okuma önerisi ve quiz analizi başarılı. Veli önerisinde ilk çağrı yerel yanıta döndü, üç ayrı alanla ikinci çağrı başarılı. Otomatik metin denetimi öğretmen onayını tamamlar. Klinik değerlendirme yapılmaz.
+- Kalıcı örnek okulda 90 günlük kısıtlı örnek inceleyici ve rehber açıldı. Altı örnek soru, altı sabit ders duyurusu ve bir öğretmen yanıtı denetlendi. Önizlemede yalnız onaylı öğretmen duyuruları var. Yeni iletiler beş saniyede bir yenileniyor. Gerçek kurum uzmanı doğrulaması ve ortak kabul kapsam dışı kaldı.

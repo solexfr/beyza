@@ -1,6 +1,6 @@
 import {useUi} from './locale'
 import React, {useState, useEffect, useRef, useCallback} from 'react'
-import {Link, useNavigate} from 'react-router-dom'
+import {Link, useNavigate, useLocation} from 'react-router-dom'
 import * as I from './icons'
 import {useSession} from './session'
 import {BeyzaPanel} from './panel'
@@ -42,12 +42,14 @@ function LangPicker() {
 export function HeaderTools() {
   const ui = useUi()
 
-  const nav = useNavigate(), [q, setQ] = useState('')
+  const nav = useNavigate(), loc=useLocation(), [q, setQ] = useState('')
+  const room=loc.pathname.startsWith('/community/channel/')
+  useEffect(()=>{const params=new URLSearchParams(loc.search);setQ(params.get('q')||params.get('topic')||'')},[loc.search,loc.pathname])
   const {theme, toggleTheme, user} = useSession()
   return <>
-      <form className="search" role="search" onSubmit={e => {e.preventDefault(); nav('/resources' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''))}}>
+      <form className="search" role="search" onSubmit={e => {e.preventDefault(); nav((room?loc.pathname:'/resources') + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''))}}>
         <I.Search />
-        <input aria-label={ui("Kurs veya konu ara")} placeholder={ui("Kurs, konu ara...")} value={q} maxLength={100} onChange={e => setQ(e.target.value)} />
+        <input aria-label={ui("Kurs veya konu ara")} placeholder={room?"Kanallarda ve mesajlarda ara...":ui("Kurs, konu ara...")} value={q} maxLength={100} onChange={e => setQ(e.target.value)} />
       </form>
       {user && <Inbox key={user.id} />}
       <LangPicker />

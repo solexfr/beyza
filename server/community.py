@@ -2,6 +2,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import Field
 from .core import *
+from .urgent import urgent
 
 router=APIRouter(prefix="/api")
 
@@ -21,6 +22,7 @@ def joined(c,k,me):
     check(x["state"]=="joined")
     return x
 def clean(s):
+    valid(not urgent(s),"Özel destek için Rehberlik bölümünü kullan.")
     valid(not re.search(r"@|https?|www\.|whats?app|telegram|instagram|telefon|adresim|(?:\d\D*){7}|kendime zarar|intihar|şifrem",s,re.I),"Genel alanda kişisel bilgi, özel destek veya iletişim bilgisi paylaşma.")
 def notify(c,me,title):
     c.execute("INSERT INTO notices(id,owner,title,unread,created) VALUES(?,?,?,1,unixepoch())",(uid(),me,title))
@@ -87,12 +89,37 @@ def channel(k:str,r:Request):
                 AND (o.state='rejected' OR (o.state IN ('asked','offered','accepted') AND o.expires>?)))""",k,now()) if k==me else []
         for person in members:
             person["alias"]="Üye "+digest(k+person["owner"])[:6].upper()
+        viewers=[]
+        pin=None
+        count=c.one("SELECT count(*) n FROM follows WHERE channel=? AND state='joined'",k)["n"]+1
+        if state["state"]=="joined" or me==k:
+            viewers=c.all("""SELECT a.id, coalesce(p.seen,0)>? online FROM
+                (SELECT owner id FROM follows WHERE channel=? AND state='joined' UNION SELECT ?) a
+                LEFT JOIN channel_presence p ON a.id=p.owner AND p.channel=?""",now()-45,k,k,k)
+            for v in viewers:
+                ident=v.pop("id")
+                v["alias"]=public(t)["name"] if ident==k else "Üye "+digest(k+ident)[:6].upper()
+                v["mine"]=ident==me
+            pin=c.one("SELECT post FROM channel_pins WHERE channel=?",k)
+        elif state["state"]!="blocked":
+            # Only reviewed public announcements from the mentor can be previewed.
+            rows=c.all("""SELECT id,body,status,parent,owner,0 mine,1 teacher FROM posts
+                WHERE channel=? AND owner=channel AND parent='' AND status='published' ORDER BY rowid""",k)
+            pin=c.one("SELECT post FROM channel_pins WHERE channel=?",k)
+        meta={x["post"]:x for x in c.all("SELECT m.* FROM post_meta m JOIN posts q ON q.id=m.post WHERE q.channel=?",k)}
+        reactions={}
+        for row in c.all("""SELECT post,icon,count(*) n,max(r.owner=?) mine FROM reactions r JOIN posts p ON p.id=r.post
+                         WHERE p.channel=? GROUP BY post,icon""",me,k):
+            reactions.setdefault(row.pop("post"),[]).append(row)
         for post in rows:
+            info=meta.get(post["id"],{})
+            post.update(created=info.get("created"),resource=info.get("resource"),reactions=reactions.get(post["id"],[]))
             author=post.pop("owner")
-            if me==k:post["alias"]="Üye "+digest(k+author)[:6].upper()
+            post["alias"]="Üye "+digest(k+author)[:6].upper()
         latest=c.one("SELECT id,state,expires FROM offers WHERE channel=? AND owner=? ORDER BY rowid DESC LIMIT 1",k,me)
         if latest and latest["state"]!="rejected" and latest["expires"]<=now():latest=None
-        return dict(**public(t),**state,posts=rows,members=members,links=catalog(c,k),slots=slots(c,k),offer=latest)
+        pinned=next((x["id"] for x in rows if pin and x["id"]==pin["post"] and x["status"]=="published"),None)
+        return dict(**public(t),**state,viewers=viewers,total=count,pinned=pinned,posts=rows,members=members,links=catalog(c,k),slots=slots(c,k),offer=latest)
 
 
 def offer(c,k,me,kind):
@@ -129,22 +156,55 @@ def membership(k:str,action:Literal["join","leave","block","mute","unmute","requ
             elif profile(t)['welcome'] and profile(t)["available"] and profile(u)["invites"] and not x["muted"]:offer(c,k,me,"auto")
         return {}
 
+class Interaction(Input):
+    post:str=""
+    icon:Literal["❤️","👏","👍",""]=""
+
+@router.post("/channel-actions/{k}/{action}")
+def interact(k:str,action:Literal["react","pin","presence"],a:Interaction,r:Request):
+    with db(True) as c:
+        me=member(c,r)["id"]
+        teacher(c,k)
+        if me!=k:joined(c,k,me)
+        if action=="presence":
+            c.execute("DELETE FROM channel_presence WHERE seen<?",(now()-45,))
+            c.execute("INSERT OR REPLACE INTO channel_presence VALUES(?,?,?)",(k,me,now()))
+            return {}
+        if a.post:
+            check(c.one("""SELECT id FROM posts WHERE id=? AND channel=? AND status='published'
+                AND (parent='' OR parent IN (SELECT id FROM posts WHERE channel=? AND status='published'))""",a.post,k,k))
+        if action=="pin":
+            check(me==k)
+            c.execute("DELETE FROM channel_pins WHERE channel=?",(k,))
+            if a.post:c.execute("INSERT INTO channel_pins VALUES(?,?)",(k,a.post))
+        else:
+            valid(a.post)
+            c.execute("DELETE FROM reactions WHERE post=? AND owner=?",(a.post,me))
+            if a.icon:c.execute("INSERT INTO reactions VALUES(?,?,?)",(a.post,me,a.icon))
+        return {}
+
 class Text(Input):
     body:str=Field(min_length=3,max_length=800)
     parent:str=""
 
+class ChannelMessage(Text):
+    resource:str=""
+
 @router.post("/posts/{key}")
-def post(key:str,a:Text,r:Request):
+def post(key:str,a:ChannelMessage,r:Request):
     with db(True) as c:
         me=member(c,r)["id"]
         teacher(c,key)
         if a.parent:
             check(me==key and c.one("SELECT id FROM posts WHERE channel=? AND id=? AND parent='' AND status='published'",key,a.parent))
-        else:joined(c,key,me)
+        elif me!=key:joined(c,key,me)
+        if a.resource:check(any(x["id"]==a.resource for x in catalog(c,key)))
         clean(a.body)
         quota(c,"post"+me,8)
         if not c.one("SELECT id FROM posts WHERE channel=? AND owner=? AND parent=? AND body=? AND status!='withdrawn'",key,me,a.parent,a.body):
-            c.execute("INSERT INTO posts VALUES(?,?,?,?,?,'pending')",(uid(),me,key,a.parent,a.body))
+            pid=uid()
+            c.execute("INSERT INTO posts VALUES(?,?,?,?,?,'pending')",(pid,me,key,a.parent,a.body))
+            c.execute("INSERT INTO post_meta VALUES(?,?,?)",(pid,now(),a.resource))
         return {}
 
 class Application(Input):
@@ -191,7 +251,8 @@ def report(a:Report,r:Request):
 def queue(r:Request):
     with db() as c:
         u=member(c,r)
-        reviewer=active(u,"reviewer")
+        reviewer=active(u,"reviewer") and not sandbox_staff(u)
+        demo_review=active(u,"reviewer") and sandbox_staff(u)
         reports=c.all("""SELECT r.id,r.kind,r.target,r.reason,
             CASE WHEN r.kind='post' THEN (SELECT status || ' · ' || body FROM posts WHERE id=r.target)
                  WHEN r.kind='resource' THEN (SELECT title FROM resources WHERE id=r.target)
@@ -199,7 +260,8 @@ def queue(r:Request):
                  ELSE (SELECT kind || ' · ' || state FROM offers WHERE id=r.target) END context
             FROM reports r WHERE state='pending' AND owner!=?""",u["id"]) if reviewer else []
         return dict(mine=c.all("SELECT kind,state,reason FROM reports WHERE owner=? ORDER BY rowid DESC",u["id"]),apps=c.all("SELECT * FROM applications WHERE owner=? OR (? AND status IN ('pending','approved'))",u["id"],reviewer),
-            posts=c.all("SELECT * FROM posts WHERE status IN ('pending','published') AND owner!=?",u["id"]) if reviewer else [],
+            posts=c.all("""SELECT * FROM posts WHERE status IN ('pending','published') AND owner!=?
+              AND (? OR (owner IN (SELECT id FROM users WHERE example=1) AND channel IN (SELECT id FROM users WHERE example=1)))""",u["id"],reviewer) if reviewer or demo_review else [],
             reports=reports)
 
 @router.post("/review/{kind}/{key}/{action}")
@@ -214,6 +276,8 @@ def moderate(kind:Literal["posts","apps","reports"],key:str,action:Literal["appr
             c.execute("UPDATE posts SET status='withdrawn' WHERE id=?",(key,))
             return {}
         check(active(u,'reviewer') and x["owner"]!=u["id"])
+        if sandbox_staff(u):
+            check(kind=="posts" and actor(c,x["owner"])["example"] and actor(c,x["channel"])["example"])
         if kind=="apps":
             current(x["status"]==("approved" if action=="suspend" else "pending"))
             valid(action in ('approve','reject','changes','suspend'))
@@ -233,7 +297,7 @@ def moderate(kind:Literal["posts","apps","reports"],key:str,action:Literal["appr
             current(x["status"]==("published" if action=="suspend" else "pending"))
             if action=="approve":
                 teacher(c,x["channel"])
-                if not x['parent']:joined(c,x['channel'],x['owner'])
+                if not x["parent"] and x["owner"]!=x["channel"]:joined(c,x["channel"],x["owner"])
                 clean(x["body"])
                 if x["parent"]:
                     parent=c.one("SELECT owner FROM posts WHERE id=? AND status='published' AND channel=?",x["parent"],x["channel"])
@@ -251,8 +315,8 @@ def moderate(kind:Literal["posts","apps","reports"],key:str,action:Literal["appr
                 if post["status"]=="hidden":
                     teacher(c,post["channel"])
                     clean(post["body"])
-                    if not post["parent"]:joined(c,post["channel"],post["owner"])
-                    else:check(c.one("SELECT id FROM posts WHERE id=? AND channel=? AND status='published'",post["parent"],post["channel"]))
+                    if not post["parent"] and post["owner"]!=post["channel"]:joined(c,post["channel"],post["owner"])
+                    elif post["parent"]:check(c.one("SELECT id FROM posts WHERE id=? AND channel=? AND status='published'",post["parent"],post["channel"]))
                 current(post["status"] in ("hidden","published"))
                 c.execute("UPDATE posts SET status=? WHERE id=?",("hidden" if post["status"]=="published" else "published",post["id"]))
                 notify(c,post["owner"],"Gönderinin durumu değişti.")
@@ -339,7 +403,7 @@ class Support(Input):
 def support(r:Request):
     with db() as c:
         u=member(c,r)
-        people=[public(x) for x in c.all("SELECT u.*,p.value FROM users u JOIN profiles p ON p.owner=u.id WHERE u.role='expert' AND until>? AND u.id!=?",now(),u["id"]) if profile(x)["available"]]
+        people=[public(x) for x in c.all("SELECT u.*,p.value FROM users u JOIN profiles p ON p.owner=u.id WHERE u.role='expert' AND until>? AND u.id!=?",now(),u["id"]) if profile(x)["available"] and (not sandbox_staff(x) or u["example"])]
         requests=c.all("SELECT id,question,answer,state,expert,owner=? mine FROM support WHERE owner=? OR (expert=? AND ? AND state!='cancelled')",u['id'],u['id'],u['id'],active(u,'expert'))
         for person in people:person["slots"]=slots(c,person["id"])
         for req in requests:
@@ -352,6 +416,7 @@ def request(a:Support,r:Request):
     with db(True) as c:
         u=member(c,r)
         x=actor(c,a.expert)
+        check(not x or not sandbox_staff(x) or u["example"])
         check(a.consent and a.expert!=u["id"] and active(x,"expert") and profile(x)["available"])
         valid(not re.search(r"@|https?://|(?:\d\D*){7}",a.question),"Kişisel iletişim bilgisi ekleme.")
         old=c.one("SELECT owner,expert,question FROM support WHERE id=?",a.id)

@@ -136,7 +136,7 @@ def exams(r:Request):
             k=q['level']+" · "+q["topic"]
             choices[k]=choices.get(k,0)+1
         return dict(choices=choices,attempts=c.all("SELECT id,kind,mode,score FROM attempts WHERE owner=? ORDER BY rowid DESC",u['id']),
-         appeals=c.all("SELECT a.*,t.questions FROM appeals a JOIN attempts t ON t.id=a.attempt WHERE a.decision IS NULL AND a.owner!=?",u["id"]) if active(u,'reviewer') else [])
+         appeals=c.all("SELECT a.*,t.questions FROM appeals a JOIN attempts t ON t.id=a.attempt WHERE a.decision IS NULL AND a.owner!=?",u["id"]) if (active(u,'reviewer') and not sandbox_staff(u)) else [])
 
 class Exam(Input):
     id:str=Field(pattern=r"^[a-zA-Z0-9-]{6,64}$")
@@ -197,7 +197,7 @@ def appeal(key:str,a:Appeal,r:Request):
         x=c.one("SELECT * FROM attempts WHERE id=? AND score IS NOT NULL",key)
         check(x)
         if a.answer is None:check(x['owner']==u['id'])
-        else:check(active(u,"reviewer") and x["owner"]!=u["id"])
+        else:check((active(u,"reviewer") and not sandbox_staff(u)) and x["owner"]!=u["id"])
         q=next((q for q in json.loads(x["questions"]) if q["id"]==a.item),None)
         valid(q)
         if a.answer is None:

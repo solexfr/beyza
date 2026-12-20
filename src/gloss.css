@@ -1,0 +1,155 @@
+/* Beyza DEMO_VISUALS · Only paint properties. Keep component geometry and states. */
+@media screen and (forced-colors: none) {
+  :root {
+    --gl-base: #f4f5f9;
+    --gl-veil: #f4f5f980;
+    --gl-field:
+      radial-gradient(34% 31% at 25% 43%, #ffa6b17a, transparent),
+      radial-gradient(34% 34% at 44% 40%, #ffce9978, transparent),
+      radial-gradient(37% 37% at 48% 59%, #e5de977a, transparent),
+      radial-gradient(34% 35% at 70% 67%, #9adbcd7a, transparent),
+      radial-gradient(34% 31% at 82% 46%, #a0bef37a, transparent);
+    --gl-glass: linear-gradient(125deg, #ffffffb8, #ffffff70 40%, #f1f3f996 78%, #ffffffa0);
+    --gl-edge: #373e4d30;
+    --gl-shadow: 0 12px 38px #2d34431c, inset 0 1px #ffffffde;
+    --gl-small: 0 3px 10px #2d344310, inset 0 1px #ffffffde, inset 0 -1px #373e4d0a;
+    --gl-panel: #ffffff48;
+    --gl-popup: #ffffffee;
+    --gl-shine: linear-gradient(125deg,#fff5, #fff1 38%, #49102808 76%, #fff2);
+    --gl-face: linear-gradient(145deg,#ffffffd9, #fafbfdb8 48%, #ebeef5d1);
+    --gl-depth: 0 18px 55px #282f3d26, inset 0 1px #fffffff2;
+    --gl-filter: blur(36px) saturate(1.55) brightness(1.08);
+  }
+  :root[data-theme="dark"] {
+    --gl-base: #090a0c;
+    --gl-veil: #090a0c99;
+    --gl-field:
+      radial-gradient(34% 31% at 25% 43%, #660819bf, transparent),
+      radial-gradient(34% 34% at 44% 40%, #7f2f0b9e, transparent),
+      radial-gradient(37% 37% at 48% 59%, #6e680099, transparent),
+      radial-gradient(34% 35% at 70% 67%, #00574694, transparent),
+      radial-gradient(34% 31% at 82% 46%, #002658a8, transparent);
+    --gl-glass: linear-gradient(125deg,#ffffff21,#ffffff0c 28%,#14141b48 72%,#ffffff13);
+    --gl-edge: #ffffff2e;
+    --gl-panel: #16171d70;
+    --gl-popup: #17181df5;
+    --gl-shadow: 0 12px 42px #0004, inset 0 1px #fff3, inset 0 -1px #ffffff0e;
+    --gl-small: 0 3px 10px #0002, inset 0 1px #fff3, inset 0 -1px #ffffff0e;
+    --gl-face: linear-gradient(145deg,#ffffff2e,#ffffff0e 32%,#15151a57 75%,#ffffff17);
+    --gl-depth: 0 18px 55px #00000038, inset 0 1px #ffffff2e;
+  }
+
+  html:root :is(.app, .auth, .ls, .live-page, .pen-layout, .pastel) {
+    background: linear-gradient(var(--gl-veil),var(--gl-veil)), var(--gl-field), var(--gl-base);
+  }
+  html[data-theme="dark"] :is(.stats,.subjects,.why,.pastel) {
+    --ink: #f4f5fb;
+    --text: #eceef5;
+    --muted: #c4c8d3;
+    --line: var(--gl-edge);
+    color: var(--text);
+  }
+  html[data-theme="dark"] .why { background-color: var(--gl-base); }
+  html[data-theme="dark"] .pastel .btn-outline-dark {
+    background-color: var(--gl-panel);
+    border-color: var(--gl-edge);
+  }
+  html:root :is(.catalog,.prefs,.cm,.center,.lv-stage,.shell-soon) {
+    background: transparent;
+  }
+  /* Large structural panels must not create containing blocks for fixed overlays. */
+  html:root :is(.app-top,.site-header,.ls-header,.rail,.sources,.history,.catalog-filters,
+    .prefs nav,.cm nav,.ls-outline,.pen-panel,.live-page aside,.beyza-panel) {
+    background: var(--gl-glass), var(--gl-panel);
+    border-color: var(--gl-edge);
+    box-shadow: var(--gl-small);
+  }
+  html:root :is(.site-header,.beyza-panel,.ls-header,.ls-written .ls-actions,
+    .account-menu,.bp-menu,.lang-menu,.inbox-dialog,.found,.lv-controls,.pen-dock) {
+    background: var(--gl-glass), var(--gl-popup);
+    border-color: var(--gl-edge);
+    box-shadow: var(--gl-shadow);
+  }
+  @media (max-width: 960px) {
+    html:root :is(.history,.sources,.ls-outline) { background-color: var(--gl-popup); }
+  }
+
+  html:root :is(.stats,.subject,.auth-card,.quiz-card,.bp-box,.inline-card,.web-search,
+    .course-card,.ls-card,.pen-card,.lv-caption,.lv-info,.cm article,.cm section,
+    .prefs form,.prefs article,.grade-scroll,.src-item:not(.on),.dropzone:not(.over)) {
+    background: var(--gl-glass), var(--gl-panel);
+    box-shadow: var(--gl-shadow);
+  }
+  html:root :is(.stats,.subject,.course-card,.ls-card,.quiz-card,.pen-card,.prefs form,
+    .prefs article,.cm article,.cm section,.lv-caption,.lv-info) {
+    border-color: var(--gl-edge);
+  }
+  /* Blur compact surfaces, avoiding 3D rotors, tooltips and media controls. */
+  html:root :is(.stats,.subject,.auth-card,.bp-box,.web-search,.inline-card,.mode-btn,
+    .fc-create,.quiz-card,.search,.bp-menu,.lang-menu,.inbox-dialog,.account-menu,
+    .pen-dock,.lv-controls,.found,.course-cover span) {
+    -webkit-backdrop-filter: var(--gl-filter);
+    backdrop-filter: var(--gl-filter);
+  }
+  html:root .fc-face {
+    background: var(--gl-face), var(--gl-panel);
+    border-color: var(--gl-edge);
+    box-shadow: var(--gl-depth);
+    -webkit-backdrop-filter: blur(36px) saturate(1.45) brightness(1.07);
+    backdrop-filter: blur(36px) saturate(1.45) brightness(1.07);
+  }
+  html:root .fc-back { background-color: #d4424912; }
+
+  /* Retain each control's semantic fill, hover and selected colors. */
+  html:root :is(.btn,.auth-submit,.bp-plus,.bp-send,.send-square,.sources-actions .chip,
+    .mode-btn.on,.rail-btn.active,.new-chat,.found-add,.notice-action.primary,
+    .quiz-card footer button,.ls .ls-red,.ls-file button,.lv-end,.pen-red,
+    .pref-primary,.cm-primary,.course-info footer :is(button,a),.catalog-tabs button,
+    .school-calendar button,.gradebook .save-grades,.gradebook :is(.present,.absent,.grade),
+    .prefs [role=switch],.course-cover span,.quiz-tag,.fc-head span:first-child,.ls-badge,
+    .ls-sync,.ls-topic,.cm-tags span,.bp-user,.pen-bubble,.pen-user,.pen-quote,
+    .pen-translation,.email-chip,.lv-status,.notice-icon,.bp-files li,.cm-reply,
+    .read-tools,.credit-info,.plus-menu,.slash-menu,.footer-main,.footer-bottom) {
+    background-image: var(--gl-shine);
+  }
+  html:root :is(.mode-btn:not(.on),.rail-btn:not(.active),.rail-foot > .rail-item,
+    .search,.credit-btn,.fc-create,.fc-actions button,.bp-new,.pill-select,
+    .notice-action:not(.primary),.auth-form input,.auth-form select,.cm-search,
+    .cm select,.cm textarea,.cm input:not([type=checkbox],[type=radio]),.cm button:not(.cm-primary),
+    .prefs input:not([type=checkbox],[type=radio]),.prefs button:not(.pref-primary,[role=switch]),
+    .catalog-main header :is(label,select),.ls-back,.ls-account,.ls-follow,.ls-file,.ls-prompts button,
+    .lv-btn:not(.lv-end),.live-page aside input,.pen-chat,.pen-target select,
+    .pen-card button:not(.pen-red),.header-page button:not(.save-grades,[aria-pressed=true],.grade,.absent,.present),
+    .school :is(select,textarea,input:not([type=checkbox],[type=radio]))) {
+    background-image: var(--gl-glass);
+    box-shadow: var(--gl-small);
+  }
+  html:root :is(.mode-btn.on,.rail-btn.active,.btn-red,.bp-plus,.bp-send,.cm-primary,
+    .pref-primary,.auth-submit,.send-square,.sources-actions .chip,.quiz-submit,.ls-red,
+    .pen-red,.lv-end,.found-add,.course-info footer :is(a,button)) {
+    box-shadow: inset 0 1px #ffffff66, inset 0 -1px #66081938, 0 3px 8px #310c1414;
+  }
+  html:root .fc-actions button:is(:last-child,:hover,[aria-pressed="true"]):not(:disabled),
+  html:root .rail-foot > .rail-item.active,
+  html:root .cm nav a:is(.selected,:hover),
+  html:root .prefs nav .selected,
+  html:root .ls-item[aria-current="true"] {
+    background-image: var(--gl-shine);
+  }
+  html[data-theme="dark"] :is(.bp-user,.plus-menu,.slash-menu,.credit-info,.read-tools,.footer-main,.footer-bottom) {
+    background-image: var(--gl-glass);
+  }
+  html:root .auth-card {
+    border-radius: 24px;
+    box-shadow: 0 0 0 14px var(--gl-panel), var(--gl-shadow);
+  }
+  html:root .subject:hover { box-shadow: var(--gl-depth); }
+  html:root .quiz-option.correct { box-shadow: inset 0 0 0 2px #32b582; }
+  html:root .bp-box:focus-within { box-shadow: var(--gl-shadow), inset 0 0 0 2px var(--red); }
+  html:root .course-card:hover { box-shadow: var(--gl-depth); }
+
+  @media (prefers-reduced-transparency: reduce) {
+    :root, :root[data-theme="dark"] { --gl-panel: var(--gl-base); --gl-popup: var(--gl-base); --gl-filter: none; }
+    html:root .fc-face { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+}

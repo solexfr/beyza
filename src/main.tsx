@@ -16,6 +16,8 @@ import {PencilPage} from './pencil'
 import {Settings} from './settings'
 import {Access} from './access'
 import './style.css'
+import './gloss.css'
+import './channel.css'
 
 function Shell() {
   const ui = useUi()

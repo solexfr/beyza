@@ -47,7 +47,9 @@ def test_school_lifecycle():
     assert student.get("/api/inbox/count").json()["count"]==0
     for day,score in (("2026-12-11",85),("2026-12-12",90)):
         assert teacher.post(entries,json=dict(kind="Not",body="Ders",day=day,score=score)).status_code == 200
-    assert "+5.00" in parent.get(path+"/analysis").json()["answer"]
+    summary = parent.get(path+"/analysis").json()["answer"]
+    assert "Quiz · 80.0/100" in summary and "Not · 87.5/100 · 85 → 90 (artış)" in summary
+    assert "+5.00" in summary
     assert student.delete("/api/school/links/"+parent.headers["x-account"]).status_code == 403
     assert student.post(family,json={**approval,"peer":parent.headers["x-account"],"action":"update"}).status_code==403
     assert parent.post(family,json={**approval,"pin":"000000","action":"update"}).status_code==422

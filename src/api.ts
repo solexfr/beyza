@@ -26,7 +26,7 @@ export async function api(path: string, body?: unknown, method = body === undefi
   } catch { throw new Problem('Bağlantı kesildi. İşlem doğrulanmadı. Bağlantını kontrol edip tekrar dene.') }
   if (ticket !== epoch) throw new Problem('Hesap değişti.')
   const inlineCost=['pencil/ask','pencil/analyze','voice/live'].includes(path)
-  reportUsage(res,path==='chat/turns'||inlineCost)
+  reportUsage(res,path==='chat/turns'||path==='chat/quiz-review'||inlineCost)
   const data = await res.json().catch(() => { throw new Problem('Yanıt okunamadı. Tekrar dene.', res.status) })
   if (!res.ok) {
     if (res.status === 401 && owner && !path.startsWith('auth/')) window.dispatchEvent(new Event('expired'))

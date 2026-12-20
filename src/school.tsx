@@ -80,9 +80,11 @@ function StudentRecords({student,role,analysis}:{student:string,role:Role,analys
     {Array.from({length},(_,i)=>{const d=month+'-'+String(i+1).padStart(2,'0'),has=rows.some(r=>r.day===d)
       return <button key={d} style={i===0?{gridColumnStart:(start.getDay()+6)%7+1}:undefined} aria-pressed={d===day} aria-label={d+(has?', kayıt var':'')} onClick={()=>setDay(d)}>{i+1}{has?' •':''}</button>})}</div>}
     {error && <p role="alert">{error} <button onClick={()=>reload(n=>n+1)}>{ui("Yenile")}</button></p>}
-    {role==='teacher' && <form onSubmit={e=>submit(e,path+'/entries',f=>({kind,day,body:f.get('body'),reading_level:f.get('approved')||null}))}>
+    {role==='teacher' && <form onSubmit={e=>submit(e,path+'/entries',f=>({kind,day,body:f.get('body'),reading_level:f.get('approved')||null,preview:f.get('approved')?f.get('preview')||'':'',observation:f.get('observation')||''}))}>
       <label>{ui("Kayıt türü")}<select value={kind} onChange={e=>setKind(e.target.value)}>{['Ödev','Quiz','Sınav','Günlük'].map(k=><option key={k} value={k}>{ui(k)}</option>)}</select></label>
-      {kind==='Günlük'?<label>{ui("Özel öğretmen notu")}<textarea name="body" required maxLength={4000}/></label>
+      {kind==='Günlük'?<><label>{ui("Özel öğretmen notu")}<textarea name="body" required maxLength={4000}/></label><label>Veli analizine eklenecek gözlem (30 gün)
+      <select name="observation" defaultValue=""><option value="">Paylaşma</option><option value="quiet">Sessiz çalışma isteği</option><option value="start">Çalışmaya başlamakta zorlanma</option><option value="participation">Grup etkinliklerine katılımda azalma</option><option value="return">Kaçırılan dersler için tekrar talebi</option><option value="progress">Katılımda artış</option></select>
+      </label><small>Özel notun metni paylaşılmaz. Yalnızca seçtiğin gözlem veliye görünür.</small></>
         : <QuestionEditor key={kind+'-'+version}/>}
       <button disabled={busy}>{ui("Kaydet")}</button></form>}
     <h2>{day} {ui("kayıtları")}</h2>{!rows.some(r=>r.day===day)&&<p>{ui("Bu tarih için kayıt yok.")}</p>}
@@ -108,7 +110,7 @@ function StudentRecords({student,role,analysis}:{student:string,role:Role,analys
           })}/>}
       </article>
     })}
-    {role==='parent' && analysis && <><h2>{ui("Performans analizi")}</h2><button disabled={busy} onClick={()=>run(async()=>setSummary((await api(path+'/analysis')).answer))}>{ui("Performansı analiz et")}</button><p role="status">{summary}</p></>}
+    {role==='parent' && analysis && <><h2>{ui("Performans analizi")}</h2><button disabled={busy} onClick={()=>run(async()=>setSummary((await api(path+'/analysis')).answer))}>{ui("Performansı analiz et")}</button><button disabled={busy} onClick={()=>run(async()=>{setSummary('');const result=await api(path+'/analysis',{});setSummary((result.ai?'YZ destekli':'Yerel değerlendirme')+'\n'+result.answer)})}>YZ ile destek önerisi al</button><p>YZ için yalnızca izin verilen eğilimler, yoklama sayıları ve paylaşılan gözlem kategorileri gönderilir. Bu değerlendirme tanı koymaz.</p><p style={{whiteSpace:'pre-line'}} role="status">{summary}</p></>}
   </>
 }
 
@@ -131,9 +133,10 @@ function QuestionEditor() {
 
   const [body,setBody]=useState(''), [level,setLevel]=useState('İlkokul')
   const [preview,setPreview]=useState(''), [busy,setBusy]=useState(false), [error,setError]=useState('')
+  const [token,setToken]=useState('')
   async function simplify(){
     setBusy(true);setError('')
-    try {setPreview((await api('school/reading',{body,level})).text)}
+    try {const result=await api('school/reading',{body,level,ai:true});setToken(result.preview||'');setPreview(result.text)}
     catch(e){setError((e as Error).message)}
     finally{setBusy(false)}
   }
@@ -141,12 +144,12 @@ function QuestionEditor() {
     <label>{ui("Sorular")}<textarea name="body" required maxLength={4000} readOnly={busy} value={body} onChange={e=>{setBody(e.target.value);setPreview('')}}/></label>
     <label>{ui("Okuma düzeyi")}<select disabled={busy} value={level} onChange={e=>{setLevel(e.target.value);setPreview('')}}>
       {['İlkokul','Ortaokul','Lise'].map(v=><option key={v}>{v}</option>)}</select></label>
-    <button type="button" disabled={busy||!body.trim()} onClick={simplify}>{busy?ui("Hazırlanıyor…"):ui("Sade anlatımı önizle")}</button>
+    <small>Önizleme için soru metni YZ hizmetine gönderilir. Kişisel bilgi eklemeyin.</small><button type="button" disabled={busy||!body.trim()} onClick={simplify}>{busy?ui("Hazırlanıyor…"):ui("Sade anlatımı önizle")}</button>
     {error && <p role="alert">{error}</p>}
     {preview && (preview===body.trim()?<p>{ui("Soru olduğu gibi gösterilecek.")}</p>:<>
       <div className="question-compare"><section><h3>{ui("Özgün soru")}</h3><p>{body}</p></section>
         <section><h3>{ui("Sade anlatım")}</h3><QuestionText body={body} simplified={preview}/></section></div>
-      <label className="approve-reading"><input type="checkbox" name="approved" value={level}/> {ui("Koşulları kontrol ettim. Sade anlatımı öğrenciye göster.")}</label>
+      <input type="hidden" name="preview" value={token}/><small>{token?"YZ önerisi":"Yerel sadeleştirme"} · Sayıları ve koşulları karşılaştırın.</small><label className="approve-reading"><input type="checkbox" name="approved" value={level}/> {ui("Koşulları kontrol ettim. Sade anlatımı öğrenciye göster.")}</label>
     </>)}
   </>
 }

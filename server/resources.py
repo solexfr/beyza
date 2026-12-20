@@ -192,7 +192,7 @@ def submissions(r:Request):
     with db() as c:
         u=member(c,r)
         return [dict(**expose(x),**json.loads(x["body"]),rights=json.loads(x["rights"]),mine=x["owner"]==u["id"],status=x["status"],review=x["review"]) for x in c.all(
-            "SELECT * FROM resources WHERE owner=? OR (? AND status IN ('pending','published') AND owner!='beyza') ORDER BY created DESC",u["id"],active(u,'reviewer'))]
+            "SELECT * FROM resources WHERE owner=? OR (? AND status IN ('pending','published') AND owner!='beyza') ORDER BY created DESC",u["id"],(active(u,'reviewer') and not sandbox_staff(u)))]
 
 class Review(Input):
     action:Literal['published','rejected','changes','suspended','withdrawn']
@@ -205,7 +205,7 @@ def review(key:str,a:Review,r:Request):
         check(x and x["owner"]!="beyza")
         if a.action=="withdrawn":check(x["owner"]==u["id"])
         else:
-            check(active(u,"reviewer") and x["owner"]!=u["id"])
+            check((active(u,"reviewer") and not sandbox_staff(u)) and x["owner"]!=u["id"])
             current(x['status']==('published' if a.action=='suspended' else 'pending'))
         if a.action=="published":
             if x['kind']!='Soru':check(active(c.one("SELECT * FROM users WHERE id=?",x["owner"]),"teacher"))

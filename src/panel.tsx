@@ -18,7 +18,7 @@ import * as I from './icons'
 type Mode = 'STUDY' | 'LEVEL' | 'SUPPORT'
 type Model = 'openai' | 'anthropic'
 type Depth = 'Kısa' | 'Orta' | 'Ayrıntılı'
-type Review = {picks:(number|null)[],text:string}
+type Review = {credits?:number,local?:boolean,picks:(number|null)[],text:string}
 type Answer = {text: string, credits?:number, switchTo?:Mode, review?:Review, quiz?: Quiz, flashcards?:Deck, course?: string, refs?: number[], local?: boolean, urgent?: boolean} | null
 type Row = {deckTurn?:string,reviewing?:(number|null)[],reviewError?:string,id: string, text: string, state: 'pending' | 'done' | 'error' | 'removed', answer: Answer, problem?: string, live?: string, pendingWidget?: "quiz"|"flashcards", animate?: boolean}
 
@@ -316,7 +316,7 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
         </div>}
       </div>
       {(r.reviewing || r.answer?.review) && <article className="bp-turn quiz-review" aria-label={ui("Beyza quiz analizi")}>
-        {r.answer?.review ? <div className="bp-answer"><Words text={r.answer.review.text} animate={r.animate}/><Cost amount={0}/></div>
+        {r.answer?.review ? <div className="bp-answer"><Words text={r.answer.review.text} animate={r.animate}/><Cost amount={r.answer.review.credits??0}/>{r.answer.review.local && <small>Yerel değerlendirme</small>}</div>
           : r.reviewError ? <div className="bp-error" role="alert">{r.reviewError}
             <button type="button" className="text-link" onClick={()=>reviewQuiz(r,r.reviewing!)}>{ui("Tekrar dene")}</button>
           </div> : <p className="bp-status" role="status">{ui("Beyza sonuçlarını analiz ediyor…")}</p>}
