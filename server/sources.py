@@ -6,6 +6,7 @@ from urllib.parse import urljoin, urlparse
 import httpx
 from fastapi import APIRouter
 from pydantic import Field
+from .credits import charge, price
 from .core import *
 
 router=APIRouter(prefix="/api")
@@ -181,11 +182,12 @@ def research(a:Research,r:Request):
     with db(True) as c:
         u=member(c,r)
         quota(c,"research"+u["id"],6)
-    try: return {"results":research_call(a)}
-    except HTTPException: raise
-    except Exception as exc:
-        logging.getLogger(__name__).warning("research failed exception=%s",type(exc).__name__)
-        check(False,503,"Araştırma tamamlanamadı. Tekrar dene.")
+    with charge(r,price(a.query,3 if a.depth=="deep" else 1)):
+        try: return {"results":research_call(a)}
+        except HTTPException: raise
+        except Exception as exc:
+            logging.getLogger(__name__).warning("research failed exception=%s",type(exc).__name__)
+            check(False,503,"Araştırma tamamlanamadı. Tekrar dene.")
 
 def passages(c,u,keys,text):
     """Seçili kişisel kaynaklardan soruya en yakın parçalar (sohbet için)."""

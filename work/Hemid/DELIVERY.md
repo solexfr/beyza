@@ -94,3 +94,10 @@ Ders içi simgeler · Yön, indirme, tamamlama ve ses kontrolleri ortak SVG çiz
 Ders başlığındaki format ve numara etiketi kaldırıldı. Edge sentetik oturumda üç format ve uygulama ekranları kontrol edildi. Okuma ilerlemesi korundu. Docker healthy.
 
 Hesap, erişilebilirlik, ebeveyn kontrolü ve TR/AZ dil seçimi eklendi. Profil menüsü doğrudan hesap ayarlarını açıyor. Önceki PIN’siz bağlantılar ebeveyn onayı bekler. E-posta değişiminde mevcut şifre doğrulanır, dışarı doğrulama postası gönderilmez. Docker healthy.
+GPT-Live ses ekranı ve GPT ekran okuyucusu eklendi. Edge ayarlar paketi 3/3 geçti. İlk tıklama seçim, ikinci tıklama etkinleştirme ve parola gizliliği sentetik ses yanıtıyla kontrol edildi. Docker healthy. Gerçek OpenAI sesi ve fiziksel dokunmatik cihaz doğrulanmadı.
+Çeviri Kalemi · İlk mesajla dil seçimi, çok satırlı vurgu, takip sorusu ve kişisel kelime kaydı. Edge 1344/390 px ve geçici veritabanında hesap ayrımı sentetik yanıtla kontrol edildi. Docker healthy. Canlı çeviri ve ses doğrulanmadı.
+
+Canlı mod · Gri ve renkli maskot, erişilebilir simge düğmeleri ve üçüncü açılış efekti (1,35–2,80 sn). Docker derlemesi geçti, konteyner healthy. Edge üzerinde gerçek WAV ve sentetik oturumla selamlama sırasında mikrofon kapalı, bitiminde açık doğrulandı. Gerçek sesli görüşme denenmedi.
+
+Eğitim desteği · Konulu çalışma kartları, 3B çevirme, tekrar ve sohbet geçmişi eklendi. Edge 1280 ve 390 px sentetik yanıtta kart genişliği taşmadı, çevirme ve kalanları tekrar kontrolü geçti. Gerçek sağlayıcı denenmedi.
+Kredi · Hesaba özel 250 başlangıç, Türkiye gününde bir 20 hediye, 5–20 bağlam maliyeti, bekleyen işlemler için rezervasyon ve mesaj sonu etiketi. Geçici SQLite üzerinde eşzamanlı hediye, bakiye sınırı, hatada iade ve tekrar kontrolü dahil 72 yerel test geçti. Edge sentetik arayüz akışı 250 → 270 → 260, 10 kredi. Docker healthy. Gerçek ücretli dış istek yapılmadı.

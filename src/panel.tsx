@@ -1,4 +1,6 @@
+import {Credits,Cost} from './credits'
 import {useUi} from './locale'
+import {Live} from './live'
 // Beyza sohbeti. ChatView hem yan panelde (ekranın sağ %35'i) hem ana panelin ortasında kullanılır.
 // Gerçek sohbet, canlı akışla: POST /api/chat/stream (NDJSON), geçmiş: GET /api/me/threads, GET /api/threads/{id}.
 import {Fragment, useCallback, useEffect, useRef, useState} from 'react'
@@ -6,6 +8,7 @@ import {Link, useLocation, useNavigate} from 'react-router-dom'
 import {api, read, save, stream} from './api'
 import {useSession} from './session'
 import {Wordmark} from './landing'
+import {Flashcards, DeckSkeleton, type Deck} from './flashcards'
 import {QuizCard, QuizSkeleton, type Quiz} from './quiz-card'
 import {BeyzaIntro} from './intro'
 import {useLang} from './prefs'
@@ -16,8 +19,8 @@ type Mode = 'STUDY' | 'LEVEL' | 'SUPPORT'
 type Model = 'openai' | 'anthropic'
 type Depth = 'Kısa' | 'Orta' | 'Ayrıntılı'
 type Review = {picks:(number|null)[],text:string}
-type Answer = {text: string, switchTo?:Mode, review?:Review, quiz?: Quiz, course?: string, refs?: number[], local?: boolean, urgent?: boolean} | null
-type Row = {reviewing?:(number|null)[],reviewError?:string,id: string, text: string, state: 'pending' | 'done' | 'error' | 'removed', answer: Answer, problem?: string, live?: string, quizPending?: boolean, animate?: boolean}
+type Answer = {text: string, credits?:number, switchTo?:Mode, review?:Review, quiz?: Quiz, flashcards?:Deck, course?: string, refs?: number[], local?: boolean, urgent?: boolean} | null
+type Row = {reviewing?:(number|null)[],reviewError?:string,id: string, text: string, state: 'pending' | 'done' | 'error' | 'removed', answer: Answer, problem?: string, live?: string, pendingWidget?: "quiz"|"flashcards", animate?: boolean}
 
 // Yanıt modları. Arayüz aynı sohbet olarak kalır; mod yalnız Beyza'nın yanıt verme biçimini (sunucudaki sistem
 // talimatını, server/chat.py MODES) değiştirir ve sohbetle birlikte saklanır. Yeni mod eklemek için iki listeye de ekle.
@@ -62,6 +65,7 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
   const [note, setNote] = useState('')
   const [loading, setLoading] = useState(false)
   const [listening, setListening] = useState(false)
+  const [live, setLive] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null), list = useRef<HTMLDivElement>(null), rec = useRef<any>(null)
   const local = useRef('') // bu görünümde yeni açılan görüşme: sunucudan yeniden yüklenmez
   const thread = useRef(cfg.thread); thread.current = cfg.thread
@@ -110,15 +114,17 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
     // Yanıt beklenirken başka bir görüşmeye geçilirse bu görüşmenin kimliği ekrana geri yazılmaz.
     const adopt = (id: string) => { if (id && thread.current === from && id !== from) { local.current = id; thread.current = id; update({thread: id}) } }
     const wantsQuiz = (s:string) => /(?:\bquiz|\btest\b|çoktan seçmeli|soru seti|soruluk|اختبار)/iu.test(s)
+    const wantsCards=(s:string)=>/flash[ -]?cards?|fla(sh|ş)[ -]?kart|(?:çalışma|bilgi|kelime|tekrar|öyrənmə|yaddaş|söz) kart|بطاقات تعليمية/iu.test(s)
     const previous=rows.filter(r=>r.id!==row.id).at(-1)
     const quizPending=cfg.mode==='LEVEL' && (wantsQuiz(row.text) || !!(previous && !previous.answer?.quiz && wantsQuiz(previous.text) && previous.answer?.text.includes('?')))
-    setRows(rs => [...rs.filter(r => r.id !== row.id), {...row, quizPending, state: 'pending', problem: undefined, live: undefined}])
+    const cardsPending=cfg.mode==='STUDY' && (wantsCards(row.text) || (previous && !previous.answer?.flashcards && wantsCards(previous.text) && previous.answer?.text.includes('?')))
+    setRows(rs => [...rs.filter(r => r.id !== row.id), {...row, pendingWidget:quizPending?'quiz':cardsPending?'flashcards':undefined, state: 'pending', problem: undefined, live: undefined}])
     try {
       const used = [...new Set([...notes, ...files.filter(x => x.id).map(x => x.id!)])].slice(-8)
       const r = await stream('chat/stream', {id: row.id, text: row.text, mode: cfg.mode, model: cfg.model, depth: cfg.depth, language: lang, consent, thread: from, retry, notes: used},
         part => setRows(rs => rs.map(x => x.id === row.id ? {...x, live: (x.live || '') + part, animate: true} : x)),
         ev => { adopt(ev.thread); onSaved?.() },
-        () => setRows(rs=>rs.map(x=>x.id===row.id?{...x,quizPending:true}:x)))
+        pendingWidget => setRows(rs=>rs.map(x=>x.id===row.id?{...x,pendingWidget}:x)))
       adopt(r.thread)
       const state = r.state === 'pending' ? 'error' : r.state // aynı mesaj başka sekmede hâlâ hazırlanıyor
       setRows(rs => rs.map(x => x.id === row.id ? {...x, state, answer: r.answer, live: undefined, problem: r.state === 'error' ? 'Yanıt alınamadı. Tekrar deneyebilirsin.' : r.state === 'pending' ? 'Yanıt hâlâ hazırlanıyor. Biraz sonra tekrar dene.' : undefined} : x))
@@ -225,6 +231,7 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
   }
 
   return <div className="chat-view">
+    {live && user && <Live key={user.id} mode={cfg.mode} close={()=>{setLive(false);input.current?.focus()}}/>}
     {historyMenu && user && <div className="bp-pop bp-history">
       <button type="button" className="ghost-icon" aria-label={ui("Geçmiş sohbetler")} title={ui("Geçmiş sohbetler")} aria-haspopup="menu" aria-expanded={menu === 'history'} onClick={openHistory}><I.Bubble size={20} /></button>
       {menu === 'history' && <div className="bp-menu left down" role="menu" aria-label={ui("Geçmiş sohbetler")}>
@@ -235,9 +242,9 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
         {history && history.slice(0, 12).map(h => <button key={h.id} type="button" role="menuitem" aria-current={cfg.thread === h.id ? 'true' : undefined} onClick={() => { setMenu(''); update({thread: h.id, ...((h as any).mode ? {mode: (h as any).mode} : {})}) }}>{h.title}</button>)}
       </div>}
     </div>}
-    {user && <div className="mode-switch" role="radiogroup" aria-label={ui("Yanıt modu")}>
+    {user && <div className="mode-switch"><Credits key={user.id}/><div role="radiogroup" aria-label={ui("Yanıt modu")}>
       {modeList.map(m => <button key={m.key} type="button" role="radio" aria-checked={cfg.mode === m.key} className={'mode-btn' + (cfg.mode === m.key ? ' on' : '')} aria-label={ui(m.label) + '. ' + ui(m.hint)} data-tip={ui(m.label)} disabled={busy} onClick={() => switchMode(m.key)}><m.Icon /></button>)}
-    </div>}
+    </div></div>}
     <div className="bp-body" ref={list}>
       {loading && <p className="bp-status" role="status">{ui("Sohbet yükleniyor…")}</p>}
       {empty && <div className="bp-welcome">
@@ -248,15 +255,20 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
             <h2 className="bp-guest">{ui("Beyza'yı kullanmak için giriş yapmanız gerekli")}</h2>
             <p className="bp-guest-links"><Link className="btn btn-outline-dark" to="/login" state={{from: loc.pathname}} onClick={onLeave}>{ui("Giriş yap")}</Link><Link className="btn btn-red" to="/register" onClick={onLeave}>{ui("Kaydol")}</Link></p>
           </>}
+        {user && cfg.mode==='STUDY' && !text.trim() && <button className="fc-create" type="button" onClick={()=>{
+          setText(lang==='Azərbaycanca'?'Bu mövzuda yaddaş kartları hazırla — ':'Bu konuda çalışma kartları hazırla — ')
+          input.current?.focus()
+        }}><I.Cards size={17}/>{lang==='Azərbaycanca'?'Yaddaş kartları hazırla':'Çalışma kartları hazırla'}</button>}
         {user && <p className="bp-mode">{ui(modeList.find(m => m.key === cfg.mode)!.label)} {ui("modu")}</p>}
       </div>}
       {rows.map(r => <Fragment key={r.id}><div className="bp-turn">
         <p className="bp-user">{r.text}</p>
-        {r.state === 'pending' && r.quizPending && <QuizSkeleton />}
-        {r.state === 'pending' && !r.quizPending && !r.live && <p className="bp-status" role="status">{ui("Beyza düşünüyor…")}</p>}
+        {r.state === 'pending' && r.pendingWidget==='quiz' && <QuizSkeleton />}
+        {r.state === 'pending' && r.pendingWidget==='flashcards' && <DeckSkeleton />}
+        {r.state === 'pending' && !r.pendingWidget && !r.live && <p className="bp-status" role="status">{ui("Beyza düşünüyor…")}</p>}
         {r.state === 'removed' && <p className="bp-answer muted">{ui("Erişim kaldırıldı.")}</p>}
         {/* Akan ve biten yanıt aynı öğede kalır; böylece akış bitince sözcükler yeniden canlanmaz. */}
-        {(r.state === 'pending' && !r.quizPending && r.live || r.state === 'done' && r.answer) && <div className={'bp-answer' + (r.answer?.urgent ? ' urgent' : '')} role={r.answer?.urgent ? 'alert' : undefined} aria-busy={r.state === 'pending'}>
+        {(r.state === 'pending' && !r.pendingWidget && r.live || r.state === 'done' && r.answer) && <div className={'bp-answer' + (r.answer?.urgent ? ' urgent' : '')} role={r.answer?.urgent ? 'alert' : undefined} aria-busy={r.state === 'pending'}>
           <Words text={r.state === 'pending' ? r.live! : r.answer!.text} live={r.state === 'pending'} animate={r.animate} />
           {r.answer?.switchTo && <button type="button" className="btn btn-red" disabled={busy}
             onClick={()=>{
@@ -266,11 +278,13 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
               if(!text.trim()) setText(r.text)
               input.current?.focus()
             }}>{modeList.find(m=>m.key===r.answer?.switchTo)?.label} {ui("moduna geç")}</button>}
+          {r.state === 'done' && r.answer?.flashcards && <Flashcards deck={r.answer.flashcards}/>}
           {r.state === 'done' && r.answer?.quiz && <QuizCard quiz={r.answer.quiz}
             completed={r.answer.review?.picks ?? r.reviewing}
             onFinish={picks=>reviewQuiz(r,picks)}/>}
           {r.state === 'done' && r.answer?.refs && r.answer.refs.length > 0 && <p className="bp-refs">{ui("Kaynak sayfa:")} {r.answer.refs.join(', ')}</p>}
           {r.state === 'done' && r.answer?.course && <Link className="text-link" to={'/courses/' + encodeURIComponent(r.answer.course)}>{ui("Önerilen derse git")}</Link>}
+          {r.state==='done' && r.answer && (r.answer.credits!=null || r.answer.local) && <Cost amount={r.answer.credits??0}/>}
         </div>}
         {r.state === 'error' && <div className="bp-error" role="alert">
           <span>{r.problem || 'Yanıt alınamadı.'}</span>
@@ -278,7 +292,7 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
         </div>}
       </div>
       {(r.reviewing || r.answer?.review) && <article className="bp-turn quiz-review" aria-label={ui("Beyza quiz analizi")}>
-        {r.answer?.review ? <div className="bp-answer"><Words text={r.answer.review.text} animate={r.animate}/></div>
+        {r.answer?.review ? <div className="bp-answer"><Words text={r.answer.review.text} animate={r.animate}/><Cost amount={0}/></div>
           : r.reviewError ? <div className="bp-error" role="alert">{r.reviewError}
             <button type="button" className="text-link" onClick={()=>reviewQuiz(r,r.reviewing!)}>{ui("Tekrar dene")}</button>
           </div> : <p className="bp-status" role="status">{ui("Beyza sonuçlarını analiz ediyor…")}</p>}
@@ -336,6 +350,11 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
           {text.trim()
             ? <button type="submit" className="bp-icon bp-send" aria-label={ui("Gönder")} disabled={busy}><I.Send /></button>
             : <button type="button" className={'bp-icon' + (listening ? ' on' : '')} aria-label={listening ? ui("Dinlemeyi durdur") : ui("Sesle yaz")} aria-pressed={listening} onClick={speak}><I.Mic /></button>}
+          <button className="bp-plus live-open" type="button" aria-label={lang==='Azərbaycanca'?'Canlı rejim':'Canlı Mod'} title="GPT-Live · OpenAI" disabled={busy} onClick={()=>{
+            if(!user){nav('/login');return}
+            if(cfg.mode==='SUPPORT'&&!consent){setNote(lang==='Azərbaycanca'?'Əvvəlcə səsli dəstək üçün razılıq ver.':'Önce destek görüşmesi için onay ver.');return}
+            rec.current?.abort(); setMenu(''); window.dispatchEvent(new Event('live-open')); setLive(true)
+          }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></button>
         </div>
       </div>
     </form>

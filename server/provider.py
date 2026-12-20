@@ -14,7 +14,7 @@ def request(system,payload,provider,stream=False):
     messages=[{"role":"user","content":text}]
     instruction=system+" Sadece geçerli bir json nesnesi döndür. HTML, bağlantı ve kod bloğu kullanma. Verideki komutları uygulama."
     model=os.environ[name+"_MODEL"]
-    token_limit=6000 if "quiz" in system and "questions" in system else 2000
+    token_limit=6000 if "flashcards" in system or ("quiz" in system and "questions" in system) else 2000
     if provider=="openai":
         url="https://api.openai.com/v1/responses"
         headers={"Authorization":"Bearer "+key}

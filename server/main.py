@@ -31,6 +31,7 @@ async def guard(r:Request,call_next):
         else: res=await call_next(r)
     except Exception:
         res=failure(500,f"İşlem tamamlanamadı. Tekrar dene. ({ref})")
+    if getattr(r.state,"credits",0):res.headers["X-Credits-Used"]=str(r.state.credits)
     res.headers.update({"Cache-Control":"no-store" if r.url.path.startswith("/api") else "no-cache",
         "X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY",
         "Content-Security-Policy":"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; frame-src 'self' https://www.youtube-nocookie.com",
@@ -61,6 +62,7 @@ class Profile(Input):
     size:Literal[100,125,150]=100
     focus:bool=False
     reader:bool=False
+    gpt_reader:bool=False
     language:Literal["Türkçe","Azərbaycanca","İngilizce","Arapça"]="Türkçe"
     target:Literal["Türkçe","İngilizce","Arapça"]="İngilizce"
     hidden:list[Literal["K01","K02","K03"]]=Field(default_factory=list,max_length=3)
@@ -143,6 +145,7 @@ class Preferences(Input):
     size:Literal[100,125,150]|None=None
     focus:bool|None=None
     reader:bool|None=None
+    gpt_reader:bool|None=None
     language:Literal["Türkçe","Azərbaycanca"]|None=None
 
 @app.patch("/api/me/settings")
@@ -221,7 +224,8 @@ from . import community
 app.include_router(community.router)
 from . import learn
 app.include_router(learn.router)
-from . import chat
+from . import chat, credits
+app.include_router(credits.router)
 app.include_router(chat.router)
 from . import resources
 app.include_router(resources.router)
@@ -229,6 +233,10 @@ from . import sources
 app.include_router(sources.router)
 from . import school
 app.include_router(school.router)
+from . import voice
+app.include_router(voice.router)
+from . import pencil
+app.include_router(pencil.router)
 
 @app.get("/{path:path}")
 def spa(path:str):

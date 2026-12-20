@@ -1,0 +1,39 @@
+.bp-tools .bp-plus{flex:none}
+.bp-box{container-type:inline-size}
+@container(max-width:340px){.bp-tools .bp-model span{display:none}.bp-tools .bp-model{max-width:88px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;padding-inline:2px}}
+.live-page{--paper:#fff;--edge:#dce0e6;--sub:#52596c;--ground:#f8f9fb;position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;color:#161c29;background:var(--paper);font-size:14px}
+.live-page[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+[data-theme=dark] .live-page{--paper:#191b21;--edge:#343842;--sub:#c1c6d3;--ground:#101218;color:#eee}
+.live-page .site-header{gap:18px;height:64px;background:var(--paper)}
+.live-page .logo{font-size:25px}
+.live-page .search{width:min(19vw,245px)}
+.lv-title,.live-page aside h2{font-size:16px}
+.live-page small{display:block;color:var(--sub);font-size:12px;line-height:1.6}
+.lv-title i,.lv-status i{display:inline-block;width:7px;height:7px;background:#ef5058;border-radius:50%;margin-right:6px;box-shadow:0 0 0 3px #ed41431a}
+.lv-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;background:var(--paper);border:1px solid var(--edge);border-radius:8px;font:inherit;font-size:13px;color:inherit;text-decoration:none;cursor:pointer}
+.lv-btn:hover,.lv-btn[aria-pressed=true]{border-color:#e25250;color:#d54039}
+.lv-btn:disabled{opacity:.55;cursor:default}
+.lv-btn svg{width:16px;height:16px}
+.lv-body{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,21vw,350px);min-height:0}
+.lv-stage{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 16px 22px;overflow:auto;background:radial-gradient(ellipse at 45% 35%,var(--paper),transparent 69%),linear-gradient(135deg,var(--ground),var(--paper) 60%,var(--ground))}
+.lv-status{margin-top:10px;padding:5px 12px;background:#ffe8e6;color:#a22224;border-radius:7px;font-size:13px}
+.lv-space{flex:1;display:grid;place-items:center;min-height:210px}
+.lv-caption,.lv-info,.live-page aside input{background:var(--ground);border:1px solid var(--edge);border-radius:9px;padding:12px;line-height:1.5;text-align:left;color:inherit;font:inherit}
+.lv-caption{width:min(515px,96%);max-height:115px;overflow:auto;overflow-wrap:anywhere;line-height:1.5;margin:10px 0 6px}
+.lv-controls{margin-top:18px;display:flex;gap:9px;flex-wrap:wrap;justify-content:center;border:1px solid var(--edge);background:var(--paper);padding:13px;border-radius:34px;box-shadow:0 8px 22px #1f2a4121}
+.lv-mascot{height:clamp(160px,39vh,370px);max-width:85%;object-fit:contain;filter:grayscale(1)}
+.lv-mascot.speaking{filter:grayscale(0)}
+@media(prefers-reduced-motion:no-preference){.lv-mascot{transition:filter .18s ease}}
+.lv-controls .lv-btn{width:44px;height:44px;padding:0;border-radius:50%}
+.lv-controls .lv-btn svg{width:21px;height:21px}
+.lv-controls svg:not([fill]){fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lv-controls .lv-end{background:var(--red);color:white;border-color:transparent}
+.live-page aside{display:flex;flex-direction:column;border-left:1px solid var(--edge);min-height:0;overflow:auto;padding:20px;gap:18px}
+.live-page aside h2{margin:-20px -20px 0;padding:20px;border-bottom:1px solid var(--edge)}
+.lv-log{overflow:auto;min-height:60px;overflow-wrap:anywhere;line-height:1.5}
+.live-page aside form{display:flex;gap:8px;flex-wrap:wrap}
+.live-page aside input{width:100%;padding:8px}
+.live-page aside button{flex:auto;padding:7px}
+@media(max-width:900px){.lv-body{display:block;overflow:auto}.lv-stage{min-height:80dvh;padding-top:22px}.live-page aside{border-top:1px solid var(--edge)}.lv-log{max-height:210px}.live-page .site-header{gap:8px;padding:0 10px}.live-page .header-actions .lv-btn,.live-page .search{display:none}.lv-controls{border-radius:20px}.lv-space{min-height:260px}}
+@media(max-width:600px){.live-page .header-actions{display:none}.live-page .logo{font-size:19px}.lv-title{font-size:13px}.lv-title small{font-size:11px}.lv-controls{padding:9px;gap:5px}.lv-controls .lv-btn{width:40px;height:40px}}
+

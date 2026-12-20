@@ -50,3 +50,14 @@ CREATE TABLE IF NOT EXISTS family_settings(
 );
 INSERT OR IGNORE INTO family_settings(student,adult)
 SELECT l.student,l.adult FROM school_links l JOIN school_roles r ON r.owner=l.adult WHERE r.role='parent';
+
+CREATE TABLE IF NOT EXISTS credits(
+ owner TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+ balance INTEGER NOT NULL DEFAULT 250 CHECK(balance>=0),
+ gift_day INTEGER NOT NULL DEFAULT -1
+);
+CREATE TABLE IF NOT EXISTS credit_holds(
+ id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES credits ON DELETE CASCADE,
+ cost INTEGER NOT NULL CHECK(cost IN (5,10,15,20)), expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS credit_holds_owner ON credit_holds(owner,expires);

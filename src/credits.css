@@ -1,0 +1,11 @@
+.credit-wrap{position:relative;margin-inline-end:4px}
+.mode-switch [role=radiogroup]{display:flex;gap:inherit}
+.credit-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 12px;border-radius:12px;border:1px solid #e4e4ea;background:white;color:#272a33;font:inherit;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer}
+.credit-btn svg{color:var(--red)}
+.credit-btn i{position:absolute;right:-2px;top:-2px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid white}
+.credit-btn:hover{border-color:var(--red)}
+.credit-info{position:absolute;top:48px;right:-125px;width:min(235px,70vw);padding:10px 12px;background:#23242c;color:white;box-shadow:0 4px 16px #0002;border-radius:10px;font-size:14px;text-align:center}
+[data-theme=dark] .credit-btn{color:#eee;background:#1a1b20;border-color:#393b43}
+.quiz-tag.ai-cost{display:flex;width:fit-content;margin-top:9px;padding:3px 10px;font-size:13px;line-height:1.4;background:#fbe9e9;color:#953333}
+.credit-toast{position:fixed;right:22px;bottom:22px;z-index:1000;pointer-events:none}
+@media(max-width:440px){.credit-btn{padding:0 8px;font-size:14px}.credit-wrap{margin-inline-end:0}}

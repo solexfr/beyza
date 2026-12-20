@@ -9,6 +9,7 @@ from .provider import generate,chunks,parse,AnswerTap
 from .sources import passages
 from fastapi.responses import StreamingResponse
 
+from . import credits
 router=APIRouter(prefix="/api")
 Mode=Literal["LEVEL","SUPPORT","STUDY"]
 # Yanıt modları: her mod aynı sohbet arayüzünü kullanır, yalnız Beyza'nın yanıt verme biçimi (sistem
@@ -140,10 +141,29 @@ def checked_quiz(raw):
             q.feedback=[]
     return quiz.model_dump(exclude_defaults=True)
 
+FLASHCARD_FORMAT = (
+    ' Öğrenci flashcard, bilgi, kelime veya çalışma kartları istediğinde tüm desteyi tek yanıtta hazırla. '
+    'Önceki kart isteğine konu veya düzey bildiren kısa yanıt da buna dahildir. Konu hiç belli değilse '
+    'yalnız konuyu sor. Konu belliyse ek soru sorma. answer içine sadece kısa bir giriş yaz ve aynı '
+    'JSON nesnesine "flashcards":{"title":"Konu","cards":[{"front":"Kavram veya kısa soru",'
+    '"back":"Kısa tanım veya açıklama"}]} ekle. Varsayılan 6 kart, istenirse 1–20 kart üret. '
+    'Başlık en fazla 90, ön yüz en fazla 180, arka yüz en fazla 400 karakter olsun. '
+    'Her kart ayrı bir kavram öğretsin. Ön yüz cevabı ele vermesin. Şık, puan veya quiz üretme. '
+    'Ödev, sınav veya verilen sorunun cevabını kartta da verme. Normal sohbette flashcards alanını ekleme.'
+)
+
+class Flashcard(Input):
+    front:str=Field(min_length=1,max_length=180)
+    back:str=Field(min_length=1,max_length=400)
+
+class FlashDeck(Input):
+    title:str=Field(min_length=1,max_length=90)
+    cards:list[Flashcard]=Field(min_length=1,max_length=20)
+
 MODE_RULE = (
     " Önce isteğin amacını konuşma bağlamında belirle. JSON nesnesinin ilk alanı scope olsun. "
     "Quiz, test üretimi, seviye ölçümü ve değerlendirme yanıtları LEVEL; "
-    "ders anlatımı, bilgi sorusu, çözüm ve öğrenme STUDY; kişisel, sosyal ve kariyer desteği SUPPORT. "
+    "çalışma kartları, ders anlatımı, bilgi sorusu, çözüm ve öğrenme STUDY; kişisel, sosyal ve kariyer desteği SUPPORT. "
     "Matematik, YKS gibi tek başına konu veya hedef belirten yanıtları LEVEL modunda ölçüm için kullan. "
     "Bir test sorusunun çözümünü öğrenme isteği STUDY, sınav kaygısı SUPPORT kapsamındadır. "
     "Selam ve kısa devam yanıtlarında etkin modun sınırlarında kal. Diğer konular için OTHER kullan. "
@@ -170,7 +190,8 @@ def suggested_mode(text):
         return "SUPPORT"
     if re.search(r"\b(quiz|test|sınav)\w* .{0,32}(kaygı|korku|stres|heyecan)",t):
         return "SUPPORT"
-    if homework(t): return "STUDY"
+    if homework(t) or re.search(r"\b(?:fla(?:sh|ş)[ -]?(?:kart|card)|(?:çalışma|bilgi|kelime|tekrar|öyrənmə|yaddaş|söz) kart|بطاقات تعليمية)",t):
+        return "STUDY"
     if re.search(r"\b(quiz|test)(i|in|ini)?\s+(nedir|ne demek|nasıl|sorusunu çöz|cevabını açıkla)|\b(soruyu|sorunu|soruyu da|bu problemi)\s+(çöz|açıkla)",t):
         return "STUDY"
     if re.search(r"\b(quiz|kuiz|test\b|testi\b|soruluk|çoktan seçmeli|seviye\w* ölç|seviyye\w* ölç|səviyyə\w* ölç|sınav hazırla|soru sor|soru seti|beni sına|assess my|اختبار)",t):
@@ -193,6 +214,8 @@ def system(a):
     prompt=safety+instructions[a.mode]+depths[a.depth]+MODE_RULE+" Etkin mod: "+a.mode+". "
     if a.mode=="LEVEL":
         prompt+=QUIZ_FORMAT
+    elif a.mode=="STUDY" and not homework(a.text):
+        prompt+=FLASHCARD_FORMAT
     if a.notes:
         prompt+=" Kullanıcının eklediği kaynak parçaları (sources) verildiyse önce onlara dayan; cevap orada yoksa bunu açıkça söyle."
     if homework(a.text) and a.mode=="STUDY":
@@ -204,6 +227,8 @@ def system(a):
 def finalize(a,payload,value):
     if value.get("quiz") is not None and a.mode!="LEVEL":
         return redirect_answer("LEVEL")
+    if value.get("flashcards") is not None and a.mode!="STUDY":
+        return redirect_answer("STUDY")
     scope=value.get("scope",a.mode)
     if scope!=a.mode:
         return redirect_answer(scope if isinstance(scope,str) else "OTHER")
@@ -226,6 +251,10 @@ def finalize(a,payload,value):
         result["course"]=value["course"]
     if value.get("quiz") is not None:
         result["quiz"]=checked_quiz(value["quiz"])
+    if value.get("flashcards") is not None and not homework(a.text):
+        deck=FlashDeck.model_validate(value["flashcards"])
+        valid(len({card.front.casefold() for card in deck.cards})==len(deck.cards))
+        result["flashcards"]=deck.model_dump()
     return result
 
 def completion(a,payload):
@@ -262,6 +291,8 @@ def begin(a:Turn,r:Request):
         payload={"message":a.text,"language":a.language or p["language"],"history":[[x["text"][:500],json.loads(x["answer"])["text"][:500]] for x in reversed(history)],
                  "courses":[] if a.mode!="STUDY" or docs else [{k:x[k] for k in ("id","title","step")} for x in rank(c,u)["picks"]],"passages":docs}
         if a.notes: payload["sources"]=passages(c,u,a.notes,a.text)
+        offline=private and (not a.consent or os.getenv("SUPPORT_AI")!="true")
+        hold=None if offline else credits.reserve(c,me,credits.chat_cost(a,payload))
         if persist:
             current(not c.one("SELECT id FROM turns WHERE thread=? AND state='pending' AND id!=? AND created>?",key,a.id,now()-60))
             if not old and not a.thread:
@@ -271,9 +302,9 @@ def begin(a:Turn,r:Request):
             c.execute("""INSERT INTO turns VALUES(?,?,?,?,'pending',NULL,?,?)
             ON CONFLICT(owner,id) DO UPDATE SET state='pending',created=excluded.created""",(a.id,me,key,a.text,now(),a.source))
     local=None
-    if private and (not a.consent or os.getenv("SUPPORT_AI")!="true"):
+    if offline:
         local={"local":True,"text":"Bu özel alanda dış AI kapalı. İstersen seni en çok zorlayan kısmı yazıp rehberlik görüşmesi isteyebilirsin."}
-    return "go",dict(me=me,u=u,persist=persist,payload=payload,local=local,thread=key if persist else "")
+    return "go",dict(me=me,u=u,hold=hold,persist=persist,payload=payload,local=local,thread=key if persist else "")
 
 def failed(a,exc):
     logging.getLogger(__name__).warning(
@@ -282,10 +313,24 @@ def failed(a,exc):
     )
 
 def end(a:Turn,r:Request,x,result):
+    try:
+        return save_turn(a,r,x,result)
+    except Exception:
+        if x["hold"]:
+            with db(True) as c:
+                credits.finish(c,x["hold"],False)
+        raise
+
+def save_turn(a:Turn,r:Request,x,result):
     state="done" if result else "error"
     with db(True) as c:
         check(member(c,r)["id"]==x["me"])
         if a.source:evidence(c,a,x["u"])
+        if x["hold"]:
+            cost=credits.finish(c,x["hold"],bool(result and not result.get("local")))
+            if cost:
+                result["credits"]=cost
+                r.state.credits=cost
         if not x["persist"]:return dict(id=a.id,thread="",text=a.text,state=state,answer=result)
         current(c.execute("UPDATE turns SET state=?,answer=? WHERE id=? AND owner=? AND state='pending'",(state,dump(result),a.id,x["me"])).rowcount)
         return present(c,c.one("SELECT * FROM turns WHERE id=? AND owner=?",a.id,x["me"]))
@@ -313,13 +358,14 @@ def stream(a:Turn,r:Request):
         if not result:
             try:
                 tap=AnswerTap()
-                quiz_started=False
+                widget_started=False
+                widget={"LEVEL":"quiz","STUDY":"flashcards"}.get(a.mode)
                 pending_text=[]
                 for part in chunks(system(a),x["payload"],a.model):
                     text=tap.feed(part)
-                    if a.mode=="LEVEL" and not quiz_started and re.search(r'"quiz"\s*:\s*\{',tap.raw):
-                        quiz_started=True
-                        yield line({"t":"quiz"})
+                    if widget and not widget_started and re.search(r'"' + widget + r'"\s*:\s*\{',tap.raw):
+                        widget_started=True
+                        yield line({"t":widget})
                     if text and not homework(a.text):
                         if re.search(r'^\s*\{\s*"scope"\s*:\s*"'+a.mode+'"',tap.raw):
                             yield line({"t":"d","v":text})

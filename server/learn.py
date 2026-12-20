@@ -1,6 +1,7 @@
 from typing import Literal
 from fastapi import APIRouter
 from pydantic import Field
+from .credits import charge, price
 from .core import *
 from .resources import resource,published
 from .provider import generate
@@ -227,19 +228,20 @@ def generate_question(a:Generate,r:Request):
         u=member(c,r)
         quota(c,"ai"+u["id"],12)
         check(not c.one("SELECT id FROM attempts WHERE owner=? AND mode='Deneme' AND score IS NULL AND deadline>?",u["id"],now()))
-    try:
-        q=generate('Hedefe özgü bağımsız Türkçe soru üret. Resmî sınav veya alıntı kullanma. Tek doğru seçenek. JSON: stem, options (3 metin), correct (sıfır tabanlı indis), reason (çözüm).',a.model_dump())
-        options=q["options"]
-        valid(isinstance(options,list) and len(options)==3 and all(isinstance(x,str) and 0<len(x)<180 for x in options) and len({s.casefold() for s in options})==3)
-        valid(type(q["correct"])==int and q['correct'] in range(3) and 3<len(q['reason'])<=600 and 5<len(q['stem'])<600)
-        other=generate("Soruyu bağımsız çöz. JSON correct (sıfır tabanlı indis, belirsiz veya çok doğruysa -1).",dict(stem=q['stem'],options=options))
-        valid(other["correct"]==q["correct"])
-    except Exception:raise HTTPException(503,"Soru doğrulanamadı. Onaylı havuzdan seçebilirsin.")
-    with db(True) as c:
-        check(member(c,r)['id']==u['id'])
-        valid(not any(q["stem"].casefold()==v["stem"].casefold() for v in pool(c)),"Bu soru zaten var.")
-        key=uid()
-        body=dict(pages=[q['stem']],source="AI · "+a.kind,exercise=q["reason"],glossary="",video="",options=options,correct=q["correct"])
-        c.execute("""INSERT INTO resources(id,series,rev,owner,kind,title,topic,level,lang,body,rights,status,created)
-        VALUES(?,?,1,?,'Soru',?,?,?,'Türkçe',?,?,'pending',?)""",(key,key,u['id'],a.topic,a.topic,a.level,dump(body),dump(["view","reuse_exact"]),now()))
-        return {"id":key}
+    with charge(r,price(a.model_dump_json(),2)):
+        try:
+            q=generate('Hedefe özgü bağımsız Türkçe soru üret. Resmî sınav veya alıntı kullanma. Tek doğru seçenek. JSON: stem, options (3 metin), correct (sıfır tabanlı indis), reason (çözüm).',a.model_dump())
+            options=q["options"]
+            valid(isinstance(options,list) and len(options)==3 and all(isinstance(x,str) and 0<len(x)<180 for x in options) and len({s.casefold() for s in options})==3)
+            valid(type(q["correct"])==int and q['correct'] in range(3) and 3<len(q['reason'])<=600 and 5<len(q['stem'])<600)
+            other=generate("Soruyu bağımsız çöz. JSON correct (sıfır tabanlı indis, belirsiz veya çok doğruysa -1).",dict(stem=q['stem'],options=options))
+            valid(other["correct"]==q["correct"])
+        except Exception:raise HTTPException(503,"Soru doğrulanamadı. Onaylı havuzdan seçebilirsin.")
+        with db(True) as c:
+            check(member(c,r)['id']==u['id'])
+            valid(not any(q["stem"].casefold()==v["stem"].casefold() for v in pool(c)),"Bu soru zaten var.")
+            key=uid()
+            body=dict(pages=[q['stem']],source="AI · "+a.kind,exercise=q["reason"],glossary="",video="",options=options,correct=q["correct"])
+            c.execute("""INSERT INTO resources(id,series,rev,owner,kind,title,topic,level,lang,body,rights,status,created)
+            VALUES(?,?,1,?,'Soru',?,?,?,'Türkçe',?,?,'pending',?)""",(key,key,u['id'],a.topic,a.topic,a.level,dump(body),dump(["view","reuse_exact"]),now()))
+            return {"id":key}

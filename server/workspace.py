@@ -1,6 +1,7 @@
 from typing import Literal
 from fastapi import APIRouter
 from pydantic import Field
+from .credits import charge, price
 from .core import *
 from .resources import resource
 from .provider import generate
@@ -79,14 +80,15 @@ def workspace(a:Task,r:Request):
             current(old["fingerprint"]==fp and old["expires"]>now())
             return render(json.loads(old["items"]),json.loads(old["answers"]))
         c.execute("DELETE FROM activities WHERE expires<=?",(now(),))
-    try:items=ask(a,context)
-    except HTTPException:raise
-    except Exception:raise HTTPException(503,"Beyza şu anda yanıt veremiyor. Tekrar dene.")
-    with db(True) as c:
-        check(member(c,r)["id"]==u["id"])
-        passages(c,u,a)
-        current(c.execute("INSERT OR IGNORE INTO activities VALUES(?,?,?,?,?,'{}',?)",(a.id,u['id'],fp,a.model_dump_json(),dump(items),now()+3600)).rowcount)
-        return render(items,{})
+    with charge(r,price(a.topic+dump(context),1)):
+        try:items=ask(a,context)
+        except HTTPException:raise
+        except Exception:raise HTTPException(503,"Beyza şu anda yanıt veremiyor. Tekrar dene.")
+        with db(True) as c:
+            check(member(c,r)["id"]==u["id"])
+            passages(c,u,a)
+            current(c.execute("INSERT OR IGNORE INTO activities VALUES(?,?,?,?,?,'{}',?)",(a.id,u['id'],fp,a.model_dump_json(),dump(items),now()+3600)).rowcount)
+            return render(items,{})
 
 @router.post("/{key}/{number}/{choice}")
 def answer(key:str,number:int,choice:int,r:Request):

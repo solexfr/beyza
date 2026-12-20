@@ -1,5 +1,6 @@
 import {useLang} from './prefs'
 const az:Record<string,string> = {
+  "Çeviri Kalemi": "Tərcümə qələmi",
   "Açık temaya geç": "Açıq mövzuya keç",
   "Koyu temaya geç": "Tünd mövzuya keç",
   "Beyza ana sayfa": "Beyza ana səhifə",

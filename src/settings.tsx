@@ -291,11 +291,11 @@ function SettingsHome({ section }: { section: string }) {
                       ),
                     ],
                     [
-                      "reader",
+                      "gpt_reader",
                       t("Sesli ekran okuyucu", "Səsli ekran oxuyucusu"),
                       t(
-                        "Odaklandığın öğeyi veya dokunduğun metni okur. Sağa veya sola kaydır ya da Alt + ok tuşlarıyla gez. Esc ile durdur.",
-                        "Fokuslandığın elementi və ya toxunduğun mətni oxuyur. Sağa və ya sola sürüşdür, yaxud Alt + ox düymələri ilə keç. Esc ilə dayandır.",
+                        "Bir kez dokunarak öğeyi seç ve dinle. Çift dokunarak aç. Alt + ok tuşlarıyla gez, Esc ile durdur.",
+                        "Bir dəfə toxunaraq elementi seç və dinlə. İki dəfə toxunaraq aç. Alt + ox düymələri ilə keç, Esc ilə dayandır.",
                       ),
                     ],
                   ] as const
@@ -304,17 +304,9 @@ function SettingsHome({ section }: { section: string }) {
                     <div>
                       <h3>{label}</h3>
                       <p>{hint}</p>
-                      {key === "reader" && (
+                      {key === "gpt_reader" && (
                         <p>
-                          {"speechSynthesis" in window
-                            ? t(
-                                "Sesler cihazına bağlıdır. Parolalar ve PIN okunmaz.",
-                                "Səslər cihazdan asılıdır. Parollar və PIN oxunmur.",
-                              )
-                            : t(
-                                "Bu tarayıcı sesli okumayı desteklemiyor.",
-                                "Bu brauzerdə səsli oxuma dəstəklənmir.",
-                              )}
+                          {t("Açtığında okunacak metin OpenAI’ye gönderilir. GPT yapay bir ses üretir. Parolalar ve PIN okunmaz.","Aktivləşdirdikdə oxunacaq mətn OpenAI-yə göndərilir. GPT süni səs yaradır. Parollar və PIN oxunmur.")}
                         </p>
                       )}
                     </div>
@@ -322,11 +314,6 @@ function SettingsHome({ section }: { section: string }) {
                       role="switch"
                       aria-label={label}
                       aria-checked={!!p[key]}
-                      disabled={
-                        key === "reader" &&
-                        !p.reader &&
-                        !("speechSynthesis" in window)
-                      }
                       onClick={() => run(() => patch({ [key]: !p[key] }))}
                     >
                       <span />
@@ -335,7 +322,7 @@ function SettingsHome({ section }: { section: string }) {
                 ))}
                 <button
                   onClick={() =>
-                    run(() => patch({ focus: false, size: 100, reader: false }))
+                    run(() => patch({ focus: false, size: 100, gpt_reader: false }))
                   }
                 >
                   {t("Varsayılanlara dön", "İlkin ayarlara qayıt")}

@@ -105,37 +105,24 @@ test("Ekran okuyucu kontrol etiketlerini okur ve şifre değerini atlar", async 
   baseURL,
 }) => {
   await register(page, "student", baseURL!);
-  await page.addInitScript(() => {
-    const calls: string[] = [];
-    Object.assign(window, { calls });
-    Object.defineProperty(window, "speechSynthesis", {
-      value: {
-        getVoices: () => [{ lang: "tr-TR", localService: true }],
-        cancel: () => {},
-        speak: (u: SpeechSynthesisUtterance) => {
-          calls.push(u.text);
-          u.onend?.(new Event("end") as SpeechSynthesisEvent);
-        },
-      },
-    });
-    Object.defineProperty(window, "SpeechSynthesisUtterance", {
-      value: class {
-        constructor(public text: string) {}
-      },
-    });
+  const calls: string[] = [];
+  await page.route("**/api/voice/speech", async route => {
+    calls.push(route.request().postDataJSON().text);
+    await route.fulfill({status:503,json:{message:"Ses alınamadı."}});
   });
   await page.goto("/settings/accessibility");
   await page.getByRole("switch", { name: "Sesli ekran okuyucu" }).click();
   await page.locator(".read-tools").waitFor();
-  await page.locator('.prefs a[href="/settings/account"]').click();
+  const account=page.locator('.prefs a[href="/settings/account"]')
+  await account.click()
+  await expect(account).toHaveClass(/reader-target/)
+  await expect(page).toHaveURL(/accessibility$/)
+  await account.click()
   const password = page.locator("[name=old]").first();
   await password.fill("never-read-this");
+  await expect.poll(()=>calls.join(" ")).toContain("Mevcut şifre");
   await page.keyboard.press("Alt+ArrowRight");
-  const calls = await page.evaluate(
-    () => (window as Window & { calls?: string[] }).calls,
-  );
-  expect(calls?.join(" ")).toContain("Mevcut şifre");
-  expect(calls?.join(" ")).not.toContain("never-read-this");
+  expect(calls.join(" ")).not.toContain("never-read-this");
   await page.keyboard.press("Escape");
   await expect(page.locator(".reader-target")).toHaveCount(0);
 });

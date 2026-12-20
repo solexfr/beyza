@@ -1,0 +1,482 @@
+.pen-layout {
+  --page: #fafbfc;
+  --sheet: white;
+  --ink: #151d29;
+  --edge: #dce1e7;
+  --hint: #48505b;
+  --panel: #f5f8fb;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(405px, 35.7vw, 510px);
+  height: 100%;
+  background: var(--page);
+  color: var(--ink);
+}
+[data-theme="dark"] .pen-layout {
+  --page: #13151b;
+  --sheet: #1f222b;
+  --ink: #eff1f4;
+  --edge: #383e4c;
+  --hint: #c2c9d4;
+  --panel: #181a22;
+}
+.pen-layout :is(h1, h2, h3, p) {
+  margin: 0;
+  font-weight: 400;
+}
+.pen-layout button,
+.pen-layout select {
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.pen-sheet {
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.pen-reading {
+  overflow: auto;
+  flex: 1;
+  padding: 35px clamp(26px, 4vw, 82px) 110px;
+}
+.pen-reading > a {
+  color: var(--hint);
+  display: inline-block;
+  margin-bottom: 12px;
+}
+.pen-reading header {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 21px;
+}
+.pen-reading header div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.pen-reading h1 {
+  font-size: clamp(22px, 2.15vw, 32px);
+  letter-spacing: -0.65px;
+  line-height: 1.25;
+}
+.pen-reading header span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--hint);
+  font-size: 12px;
+  padding: 3px 9px;
+}
+.pen-reading header p {
+  font-size: 16px;
+  color: var(--hint);
+  margin-top: 5px;
+}
+.pen-text {
+  font-size: clamp(18px, 1.44vw, 23px);
+  line-height: 1.39;
+  color: var(--ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pen-text p {
+  margin: 25px 0 0;
+}
+.pen-text.drawing p {
+  touch-action: none;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+::highlight(pencil) {
+  background: #ffe99e;
+  color: #211c13;
+}
+.pen-text ::selection {
+  background: #ffe99e;
+  color: #211c13;
+}
+.pen-layout .pen-dock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  align-self: center;
+  flex: none;
+  height: 67px;
+  margin: 0 auto 24px;
+  padding: 0 20px;
+  background: var(--sheet);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: 0 5px 10px #17223621;
+  max-width: 96%;
+  font-size: 18px;
+}
+.pen-dock > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  font-size: 14px;
+}
+.pen-dock small {
+  display: block;
+  color: var(--hint);
+  font-size: 12px;
+}
+.pen-cup {
+  width: 50px;
+  position: relative;
+  height: 100%;
+}
+.pen-cup svg {
+  position: absolute;
+  bottom: 7px;
+  left: 0;
+  width: 100%;
+}
+.pen-cup img,
+.pen-follow {
+  width: 154px;
+  max-width: none;
+  filter: drop-shadow(4px 7px 4px #19181755);
+  user-select: none;
+}
+.pen-cup img {
+  position: absolute;
+  bottom: 2px;
+  left: 12px;
+  transform-origin: 7.5% 92.5%;
+  transform: rotate(-45deg);
+  width: 126px;
+}
+.pen-dock:hover {
+  border-color: #d4ae6c;
+}
+.pen-follow {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  transform-origin: 7.5% 92.5%;
+  will-change: transform;
+  z-index: 1100;
+  clip-path: polygon(0 99%, 5% 62%, 73% 0, 100% 0, 100% 27%, 35% 95%);
+}
+.pen-panel {
+  padding: 26px 25px;
+  background: var(--panel);
+  border-left: 1px solid var(--edge);
+  overflow: auto;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+}
+.pen-card {
+  width: 100%;
+  border-radius: 13px;
+  box-shadow: 0 5px 9px #171c2c17;
+  border: 1px solid var(--edge);
+  background: var(--sheet);
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.32;
+}
+.pen-card header,
+.pen-card footer,
+.pen-card button,
+.pen-target {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pen-card header {
+  border-bottom: 1px solid var(--edge);
+  padding: 16px 18px;
+}
+.pen-card h2 {
+  font-size: 17px;
+}
+.pen-card header svg {
+  color: #d32b31;
+}
+.pen-card header i {
+  width: 8px;
+  height: 8px;
+  background: #d83336;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #d3303215;
+}
+.pen-scroll {
+  padding: 16px 18px 14px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.pen-card h3,
+.pen-target select {
+  font-size: 15px;
+  letter-spacing: -0.2px;
+}
+.pen-card h3 {
+  margin: 16px 0 5px;
+}
+.pen-card h3:first-child {
+  margin-top: 0;
+}
+.pen-quote,
+.pen-translation {
+  border: 1px solid var(--edge);
+  background: var(--page);
+  border-radius: 8px;
+  padding: 9px 11px;
+}
+.pen-quote {
+  background: #fff9dc;
+  border-color: #eddb92;
+  color: #242015;
+}
+.pen-target {
+  justify-content: space-between;
+  margin: 15px 0 6px;
+}
+.pen-target select {
+  background: var(--sheet);
+  border: none;
+  font-size: 15px;
+  padding: 0;
+}
+.pen-target span {
+  color: var(--hint);
+  font-size: 12px;
+}
+.pen-tip {
+  color: var(--hint);
+}
+.pen-card ul {
+  margin: 0;
+  padding-left: 17px;
+}
+.pen-card li + li {
+  margin-top: 3px;
+}
+.pen-card footer {
+  padding: 14px 18px;
+  border-top: 1px solid var(--edge);
+  flex-wrap: wrap;
+}
+.pen-card button {
+  border: 1px solid var(--edge);
+  border-radius: 30px;
+  background: var(--sheet);
+  padding: 7px 14px;
+  font-size: 13px;
+}
+.pen-card .pen-red,
+.pen-card button:hover {
+  background: var(--red);
+  color: white;
+  border-color: transparent;
+}
+.pen-card .pen-library {
+  margin-left: auto;
+  padding: 7px 9px;
+}
+.pen-loading {
+  padding: 19px;
+  background: var(--panel);
+  border-radius: 9px;
+}
+@container page (max-width:1000px) {
+  .pen-layout {
+    grid-template-columns: minmax(0, 1fr) 365px;
+  }
+  .pen-panel {
+    padding: 14px;
+  }
+  .pen-reading {
+    padding: 24px 22px 110px;
+  }
+  .pen-card footer {
+    padding: 10px;
+    gap: 4px;
+  }
+  .pen-card button {
+    padding: 7px 9px;
+  }
+}
+@container page (max-width:800px) {
+  .pen-layout {
+    grid-template-columns: 100%;
+    grid-template-rows: 58% 42%;
+  }
+  .pen-panel {
+    padding: 8px;
+    border-left: 0;
+    border-top: 1px solid var(--edge);
+  }
+  .pen-card header {
+    padding: 8px 12px;
+  }
+  .pen-card h2 {
+    font-size: 15px;
+  }
+  .pen-scroll {
+    padding: 9px 12px;
+  }
+  .pen-reading {
+    padding: 15px 15px 80px;
+  }
+  .pen-reading header div {
+    gap: 6px;
+  }
+  .pen-reading p,
+  .pen-reading header p {
+    font-size: 16px;
+  }
+  .pen-layout .pen-dock {
+    font-size: 14px;
+    padding: 0 8px;
+    height: 49px;
+    margin-bottom: 8px;
+  }
+  .pen-cup {
+    width: 34px;
+  }
+  .pen-cup img {
+    width: 78px;
+    left: 9px;
+  }
+  .pen-cup svg {
+    bottom: 5px;
+  }
+  .pen-dock > span:last-child {
+    font-size: 12px;
+  }
+  .pen-dock small {
+    font-size: 10px;
+  }
+  .pen-follow {
+    width: 90px;
+  }
+  .pen-card footer {
+    padding: 7px;
+  }
+  .pen-card button {
+    font-size: 12px;
+    padding: 5px 7px;
+  }
+}
+
+.pen-card {
+  height: 100%;
+}
+.pen-scroll {
+  flex: 1;
+}
+.pen-lang,
+.pen-chat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 15px;
+  gap: 8px;
+}
+.pen-lang {
+  border-bottom: 1px solid var(--edge);
+  color: var(--hint);
+}
+.pen-lang button {
+  font-size: 12px;
+  padding: 4px 10px;
+}
+.pen-chat {
+  border: 1px solid var(--edge);
+  margin: 10px 14px 14px;
+  padding: 7px 8px 7px 13px;
+  border-radius: 16px;
+  background: var(--sheet);
+}
+.pen-chat input {
+  min-width: 0;
+  flex: 1;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+}
+.pen-chat button {
+  padding: 7px;
+  border-radius: 10px;
+}
+.pen-chat button:disabled,
+.pen-dock:disabled {
+  cursor: default;
+}
+.pen-chat button:disabled {
+  opacity: 0.6;
+}
+.pen-card .pen-bubble,
+.pen-card .pen-user {
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: var(--panel);
+  margin-bottom: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.pen-card .pen-user {
+  margin-left: auto;
+  background: #db353514;
+  width: fit-content;
+}
+.pen-log {
+  max-height: 36%;
+  overflow: auto;
+  padding: 10px 16px;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--edge);
+}
+.pen-card [role="alert"] {
+  color: #cf3436;
+  margin: 9px 0;
+}
+.pen-layout .pen-dock:disabled {
+  border-color: var(--edge);
+}
+@container page (max-width:800px) {
+  .pen-card header {
+    flex: none;
+  }
+  .pen-lang {
+    padding: 4px 9px;
+  }
+  .pen-chat {
+    margin: 4px 7px;
+    padding: 4px 6px;
+  }
+  .pen-scroll {
+    min-height: 95px;
+  }
+  .pen-panel {
+    display: block;
+  }
+  .pen-card {
+    height: auto;
+    max-height: none;
+    min-height: 100%;
+  }
+  .pen-log {
+    max-height: 190px;
+  }
+}

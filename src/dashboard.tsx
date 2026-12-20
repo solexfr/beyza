@@ -15,6 +15,7 @@ const rail: [string, string, (p: {size?: number}) => React.JSX.Element][] = [
   ['/', 'Beyza Asistan', I.Sparkles],
   ['/school', 'Okul takibi', I.Cards],
   ['/courses', 'Dersler', I.Slides],
+  ['/pencil', 'Çeviri Kalemi', I.Pencil],
   ['/community', 'Topluluk ve mentorlar', I.MapIcon],
 ]
 

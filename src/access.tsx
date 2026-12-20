@@ -1,3 +1,4 @@
+import {speechAudio} from "./api"
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useSession } from "./session";
@@ -14,25 +15,31 @@ export function Access() {
     root.dataset.focus = String(!!p?.focus);
     root.dataset.scale = String(p?.size || 100);
   }, [lang, p]);
-  return p?.reader && "speechSynthesis" in window ? (
+  return p?.gpt_reader ? (
     <Reader key={user!.id + lang} />
   ) : null;
 }
 
 const items =
-  'a[href],button,input:not([type=hidden]),textarea,select,summary,h1,h2,h3,h4,p,li,article,legend,td,th,[role=alert],[role=status],[role=button],[tabindex="0"],.bp-answer,.ls-hint';
+  'a[href],button,input:not([type=hidden]),textarea,select,summary,h1,h2,h3,h4,p,li,article,legend,td,th,[role=alert],[role=status],[role=button],[tabindex="0"],.bp-answer,.ls-hint,img[alt],label';
 function Reader() {
   const t = useText(),
     { pathname } = useLocation();
   const [playing, set] = useState(false),
     [problem, warn] = useState("");
   const current = useRef<HTMLElement | null>(null);
-  const speech = window.speechSynthesis;
+  const context=useRef<AudioContext|null>(null)
+  const job=useRef<AbortController|null>(null)
+  const source=useRef<AudioBufferSourceNode|null>(null)
+  const timer=useRef<number>(0)
   const sequence = useRef(0);
   function stop() {
     sequence.current++;
-    speech.cancel();
-    if (speech.paused) speech.resume();
+    clearTimeout(timer.current)
+    job.current?.abort()
+    source.current?.stop()
+    source.current=null
+    warn("")
     current.current?.classList.remove("reader-target");
     set(false);
   }
@@ -46,7 +53,7 @@ function Reader() {
       el.getAttribute("title") ||
       (control
         ? el.labels?.[0]?.innerText || el.getAttribute("placeholder")
-        : el.innerText) ||
+        : el instanceof HTMLImageElement ? el.alt : el.innerText) ||
       el.querySelector("img")?.alt ||
       "";
     const state =
@@ -77,51 +84,38 @@ function Reader() {
   }
   function speak(el: HTMLElement) {
     if (el.closest(".read-tools,[aria-hidden=true]")) return;
-    const words = text(el);
+    const words = el.closest(".account-mail,.account-name,.prefs form p,.prefs form h3,.auth code,[data-private]")
+      ? t("Hesap bilgisi","Hesab məlumatı") : text(el).replace(/\S+@\S+\.\S+/g,t("E-posta","E-poçt"));
     if (!words) return;
     stop();
     current.current = el;
     el.classList.add("reader-target");
-    const lang = document.documentElement.lang;
-    const voices = speech.getVoices().filter((v) => v.localService);
-    const voice =
-      voices.find((v) => v.lang.startsWith(lang.slice(0, 2))) ||
-      voices.find((v) => v.lang.startsWith("tr")) ||
-      voices[0];
-    if (!voice) {
-      warn(t("Yerel ses bulunamadı.", "Yerli səs tapılmadı."));
-      return;
-    }
-    warn(
-      voice.lang.startsWith(lang.slice(0, 2))
-        ? ""
-        : t("Türkçe ses yok.", "Azərbaycanca səs yoxdur."),
-    );
-    const n = sequence.current;
-    const chunks = words.match(/.{1,170}(?:\s|$)|.{1,170}/gu) || [];
-    function next() {
-      if (n !== sequence.current) return;
-      const chunk = chunks.shift();
-      if (!chunk) {
-        set(false);
-        return;
+    const ctx=context.current??=new AudioContext()
+    void ctx.resume().catch(()=>{})
+    const n=sequence.current,request=new AbortController()
+    job.current=request
+    const chunks=words.match(/.{1,360}(?:\s|$)|.{1,360}/gu)||[]
+    async function next(){
+      if(n!==sequence.current)return
+      const chunk=chunks.shift()
+      if(!chunk){source.current=null;set(false);return}
+      warn(t("GPT ses hazırlıyor…","GPT səs hazırlayır…"))
+      try{
+        const buffer=await speechAudio(ctx,chunk,request.signal)
+        if(n!==sequence.current)return
+        const node=ctx.createBufferSource()
+        source.current=node;node.buffer=buffer;node.connect(ctx.destination)
+        node.onended=()=>void next()
+        node.start()
+        warn("");set(ctx.state==="running")
+      }catch{
+        if(n===sequence.current){set(false);warn(t("GPT sesi alınamadı. Tekrar dene.","GPT səsi alınmadı. Yenidən cəhd et."))}
       }
-      const u = new SpeechSynthesisUtterance(chunk);
-      u.voice = voice;
-      u.lang = voice.lang;
-      u.onend = next;
-      u.onerror = () => {
-        if (n === sequence.current) {
-          warn(t("Okuma başlatılamadı.", "Oxuma başlamadı."));
-          set(false);
-        }
-      };
-      set(true);
-      speech.speak(u);
     }
-    next();
+    timer.current=window.setTimeout(()=>void next(),250)
   }
   function move(dir: number) {
+    if(document.querySelector(".live-page"))return
     const nodes = Array.from(
       document.querySelectorAll<HTMLElement>(items),
     ).filter(
@@ -153,17 +147,44 @@ function Reader() {
     speak(el);
   }
   useEffect(() => {
-    let last: HTMLElement | undefined,
-      at = 0;
+    let last: HTMLElement | null=null, at=0
+    function target(e:Event){
+      if(!(e.target instanceof Element)||e.target.closest('.read-tools,.live-page,video,audio,[inert]'))return null
+      const el=e.target.closest<HTMLElement>('button,a[href],input,textarea,select,summary,[role=button],label')||
+        e.target.closest<HTMLElement>(items)||e.target.closest<HTMLElement>('span,small,div')
+      return el instanceof HTMLLabelElement && el.control ? el.control : el
+    }
+    function second(el:HTMLElement){
+      return el===last&&el===current.current&&performance.now()-at<600
+    }
+    function down(e:MouseEvent){
+      if(e.button!==0)return
+      const el=target(e)
+      if(!el||second(el))return
+      e.stopImmediatePropagation()
+      if(e.type==='mousedown'||(e instanceof PointerEvent&&e.pointerType==='mouse'))e.preventDefault()
+    }
+    function click(e:MouseEvent){
+      if(e.detail===0 && !(e instanceof PointerEvent && e.pointerType))return
+      const el=target(e)
+      if(!el)return
+      if(second(el)){
+        last=null
+        stop()
+        return
+      }
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      last=el
+      at=performance.now()
+      speak(el)
+    }
     function read(e: Event) {
-      if (!(e.target instanceof Element)) return;
-      const el = e.target.closest<HTMLElement>(items);
-      if (!el || (last === el && Date.now() - at < 350)) return;
-      last = el;
-      at = Date.now();
-      speak(el);
+      const el=target(e)
+      if(el&&el!==current.current)speak(el)
     }
     function key(e: KeyboardEvent) {
+      if(document.querySelector(".live-page"))return
       if (e.key === "Escape") stop();
       if (e.altKey && ["ArrowRight", "ArrowLeft"].includes(e.key)) {
         e.preventDefault();
@@ -190,19 +211,27 @@ function Reader() {
       if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy))
         move(dx < 0 ? 1 : -1);
     }
-    speech.getVoices();
+    function silence(){stop()}
+    window.addEventListener('live-open',silence)
     document.addEventListener("touchstart", touchStart, { passive: true });
     document.addEventListener("touchend", touchEnd, { passive: true });
     document.addEventListener("focusin", read);
-    document.addEventListener("click", read);
+    document.addEventListener("pointerdown",down,true)
+    document.addEventListener("mousedown",down,true)
+    document.addEventListener("click",click,true)
     document.addEventListener("keydown", key);
     return () => {
       document.removeEventListener("touchstart", touchStart);
       document.removeEventListener("touchend", touchEnd);
       document.removeEventListener("focusin", read);
-      document.removeEventListener("click", read);
+      document.removeEventListener("pointerdown",down,true)
+      document.removeEventListener("mousedown",down,true)
+      document.removeEventListener("click",click,true)
       document.removeEventListener("keydown", key);
-      stop();
+      window.removeEventListener('live-open',silence)
+      stop()
+      void context.current?.close()
+      context.current=null
       current.current = null;
     };
   }, [pathname]);
@@ -225,10 +254,10 @@ function Reader() {
         }
         onClick={() => {
           if (playing) {
-            speech.pause();
+            void context.current?.suspend();
             set(false);
-          } else if (speech.paused && speech.speaking) {
-            speech.resume();
+          } else if (source.current && context.current) {
+            void context.current.resume();
             set(true);
           } else if (current.current?.isConnected) speak(current.current);
           else move(1);

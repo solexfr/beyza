@@ -99,3 +99,36 @@ def test_homework_uses_guidance_and_hides_raw_answer(monkeypatch):
     reply=events(s.post("/api/chat/stream",json=dict(id="tutor-100",mode="STUDY",text="Ödevimi yap")))
     assert not any(e["t"]=="d" for e in reply)
     assert reply[-1]["turn"]["answer"]["text"]=="Çarpma\n\nGrupları say.\n\nKaç grup var?"
+
+
+def test_study_flashcards_stream_history_and_retry(monkeypatch):
+    import server.chat as chat
+    deck=dict(title="Hücre",cards=[dict(front="Çekirdek",back="DNA içerir."),dict(front="Ribozom",back="Protein üretir.")])
+    def fake(prompt,payload,model):
+        assert chat.FLASHCARD_FORMAT in prompt
+        data=json.dumps(dict(scope="STUDY",answer="Kartlar hazır.",flashcards=deck))
+        return iter(data[i:i+7] for i in range(0,len(data),7))
+    monkeypatch.setattr(chat,"chunks",fake)
+    s=user("deck")
+    def ask(key,**kwargs):
+        return events(s.post("/api/chat/stream",json=dict(id=key,mode="STUDY",text="Hücre için flashcards hazırla",**kwargs)))
+    result=ask("cards-101")
+    assert [e["t"] for e in result].count("flashcards")==1
+    turn=result[-1]["turn"]
+    assert turn["answer"]["flashcards"]==deck
+    assert s.get("/api/threads/"+turn["thread"]).json()["rows"][0]["answer"]["flashcards"]==deck
+    deck["cards"][0]["back"]=" "
+    failed=ask("cards-102")[-1]["turn"]
+    assert failed["state"]=="error"
+    deck["cards"][0]["back"]="DNA içerir."
+    assert ask("cards-102",thread=failed["thread"],retry=True)[-1]["turn"]["answer"]["flashcards"]==deck
+
+def test_flashcard_scope_and_homework():
+    import server.chat as chat
+    for text in ["Yaddaş kartları hazırla","flash cards","Çalışma kartları","flashcard hazırla"]:
+        assert chat.suggested_mode(text)=="STUDY"
+    raw=dict(answer="hazır",flashcards=dict(title="Konu",cards=[dict(front="A",back="B")]))
+    for mode in ("LEVEL","SUPPORT"):
+        assert chat.finalize(chat.Turn(id="deck-001",mode=mode,text="kart"),{},raw)["switchTo"]=="STUDY"
+    homework=chat.Turn(id="deck-002",mode="STUDY",text="Ödevimi flashcard yap")
+    assert "flashcards" not in chat.finalize(homework,{},raw)

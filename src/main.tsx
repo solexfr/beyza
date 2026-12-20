@@ -1,3 +1,4 @@
+import {UsageNotice} from './credits'
 import {useUi} from './locale'
 // Yeni arayüz. Eski arayüz legacy/ui-v1 içinde, korunacak işlevler UI_FUNKSIONALLIQ.md listesinde.
 import {useLayoutEffect} from 'react'
@@ -10,6 +11,7 @@ import {AppShell, Dashboard, ShellSoon} from './dashboard'
 import {HelpPage, ResourceSearch} from './header-pages'
 import {SchoolPage} from './school'
 import {LessonPage} from './lesson'
+import {PencilPage} from './pencil'
 import {Settings} from './settings'
 import {Access} from './access'
 import './style.css'
@@ -24,7 +26,7 @@ function Shell() {
     else window.scrollTo(0, 0)
   }, [pathname, hash, user === undefined])
   if (user === undefined) return <p role="status" className="booting">{ui("Oturum kontrol ediliyor…")}</p>
-  return <><Access/><Outlet /></>
+  return <><Access/>{user && <UsageNotice key={user.id}/>}<Outlet /></>
 }
 
 // Oturum açıkken ana sayfa yerine ana panel açılır.
@@ -34,6 +36,7 @@ function Member({title}: {title: string}) { const {user} = useSession(); return 
 const router = createBrowserRouter([{element: <SessionProvider><Shell /></SessionProvider>, children: [
   {path: '/', element: <Home />},
   {path: '/school', element: <SchoolPage />},
+  {path: '/pencil', element: <PencilPage />},
   {path: '/courses', element: <ResourceSearch courses />},
   {path: '/courses/:id', element: <LessonPage />},
   {path: '/courses/*', element: <Member title="Dersler" />},

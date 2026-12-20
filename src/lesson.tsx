@@ -1,3 +1,4 @@
+import {Cost} from './credits'
 import {useUi} from './locale'
 import {
   Arrow,
@@ -6,6 +7,7 @@ import {
   Clock,
   Download,
   Playback,
+  Pencil,
   Repeat,
   Seek,
   Sparkles,
@@ -278,7 +280,7 @@ function Reader({ id }: { id: string }) {
     [question, ask] = useState(""),
     [message, status] = useState("");
   const [thread, link] = useState(""),
-    [history, append] = useState<string[]>([]);
+    [history, append] = useState<{question:string,answer:string,cost:number}[]>([]);
   const tools = useRef<HTMLDivElement>(null);
   const path = "resources/" + id;
   useEffect(() => {
@@ -402,6 +404,7 @@ function Reader({ id }: { id: string }) {
   const actions = (
     <div className="ls-row ls-actions">
       {pdf}
+      <Link to={'/pencil?course='+encodeURIComponent(r.id)}><Pencil size={16}/> {ui('Çeviri Kalemi')}</Link>
       <button className="ls-end" onClick={() => open(1)}>
         <Sparkles size={16} /> {ui("YZ Asistanına Sor")}
       </button>
@@ -586,15 +589,17 @@ function Reader({ id }: { id: string }) {
                         if (!data.answer?.text)
                           throw Error("Yanıt alınamadı. Tekrar dene.");
                         link(data.thread);
-                        append((h) => [...h, question, data.answer.text]);
+                        append((h) => [...h, {question,answer:data.answer.text,cost:data.answer.credits??0}]);
                         ask("");
                       });
                     }}
                   >
                     {history.map((s, i) => (
-                      <p dir="auto" key={i}>
-                        {s}
-                      </p>
+                      <div key={i}>
+                        <p dir="auto">{s.question}</p>
+                        <p dir="auto">{s.answer}</p>
+                        <Cost amount={s.cost}/>
+                      </div>
                     ))}
                     <textarea
                       aria-label={ui("Ders sorusu")}
