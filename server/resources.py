@@ -32,26 +32,58 @@ def resource(c,key,right="view"):
     rows=published(c,key)
     check(rows,404,"Kaynak artık kullanılamıyor. Kataloğa dön.")
     x=rows[0]
+    if key.startswith("sunum-ders-"):
+        teacher=c.one("SELECT value FROM profiles JOIN users ON profiles.owner=users.id WHERE users.example=1 AND users.id LIKE 'sunum-ogretmen%' AND users.id=?",x["owner"])
+        if teacher:x["author"]=json.loads(teacher["value"])["name"]
     rights=json.loads(x['rights'])
     check(right in rights and 'view' in rights)
     return {**expose(x),**json.loads(x['body']),"rights":rights,"created":x['created']}
 
 @router.get("/public/resources")
 def public():
-    with db() as c:return [expose(x) for x in published(c)]
+    with db() as c:
+        rows=published(c)
+        names={r["owner"]:json.loads(r["value"])["name"] for r in c.all(
+            "SELECT p.owner,p.value FROM profiles p JOIN users u ON p.owner=u.id WHERE u.example=1 AND u.id LIKE 'sunum-ogretmen%'")}
+        counts={r["resource"]:r["n"] for r in c.all("SELECT resource,count(*) n FROM marks WHERE resource LIKE 'sunum-ders-%' GROUP BY resource")}
+        for row in rows:
+            if row["id"].startswith("sunum-ders-"):
+                row["author"]=names.get(row["owner"],row["author"])
+        return [dict(expose(row),popularity=counts.get(row["id"],0)) for row in rows]
+
+# Original companion material, independent of permissions on the source files.
+STUDY_CARDS={
+    "sunum-ders-kesir": ("Payda neden değişmiyor?", "Bütün hep dört eş parçaya ayrılıyor. Boyanan parça sayısını pay, toplam parça sayısını payda gösterir.", "Bir kâğıdı dörde katla. Üç parçayı boya ve kalan kısmı kesirle yaz."),
+    "sunum-ders-alan": ("Alanı nasıl kontrol ederim?", "Kareleri önce tek tek say. Ardından bir satırdaki kare sayısını satır sayısıyla çarp. İki sonuç aynı olmalı.", "Kareli kâğıtta alanları eşit, kenarları farklı iki dikdörtgen çiz."),
+    "sunum-ders-ritim": ("Kısa vuruşları nasıl ayırt ederim?", "Ayağınla sabit bir tempo tut. Tek adımda iki ses duyduğunda kısa vuruşları buldun.", "Uzun sesleri çizgi, kısa sesleri nokta ile göster. Kalıbı el çırparak tekrarla."),
+    "sunum-ders-perde": ("Perde ile ses şiddeti aynı mı?", "Perde sesin ince ya da kalın duyulmasıdır. Şiddet ise sesin ne kadar güçlü duyulduğunu anlatır.", "Bir melodiyi mırıldan. İncelen sesler için yukarı, kalınlaşanlar için aşağı ok çiz."),
+    "sunum-ders-ana-fikir": ("Ana fikri ayrıntıdan nasıl ayırırım?", "Ana fikir metnin tamamını açıklar. Bir ayrıntıyı çıkarınca metnin temel mesajı genellikle değişmez.", "Metne iki başlık öner. Hangisi bütün paragrafı kapsıyor? Seçimini bir cümleyle açıkla."),
+    "sunum-ders-olcu": ("Neden ölçümü tekrar ederiz?", "Cetvelin konumu ve bakış açısı küçük farklara neden olabilir. Her denemede aynı başlangıç noktasını kullan.", "Bir kitabın enini üç kez ölç. Sonuçları aynı birimle yaz. En büyük ve en küçük değer arasındaki farkı bul.")
+}
+
+@router.get("/resources/{key}/study-sheet")
+def study_sheet(key:str,r:Request):
+    with db() as c:
+        member(c,r)
+        resource(c,key)
+        check(key in STUDY_CARDS,404,"Ders notu bulunamadı.")
+    question,hint,practice=STUDY_CARDS[key]
+    return make_pdf([f"Beyza · Ders notu\n\n{question}\n{hint}\n\nKendin dene\n{practice}"])
+
 
 @router.get("/resources/{key}")
 def read(key:str,r:Request):
     with db() as c:
         u=member(c,r)
         mark=c.one("SELECT * FROM marks WHERE owner=? AND resource=?",u['id'],key)
-        return dict(**resource(c,key),mark=mark or {},code=uid()[:10])
+        return dict(**resource(c,key),mark=mark or {},code=uid()[:10],study=STUDY_CARDS.get(key))
 
 @router.post("/resources/{key}/mark")
 def mark(key:str,r:Request,page:int=0,saved:int|None=None,done:bool=False,event:str=''):
     with db(True) as c:
         u=member(c,r)
-        x=resource(c,key,"offline" if done else "view")
+        # Online lessons record completion without requesting an offline copy.
+        x=resource(c,key,"offline" if done and key not in STUDY_CARDS else "view")
         if done:
             valid(re.fullmatch(r'[a-z0-9-]{8,64}',event))
             c.execute('INSERT OR IGNORE INTO sync VALUES(?,?,?,?)',(event,u['id'],key,now()))
@@ -71,20 +103,23 @@ def package(key:str,r:Request):
 
 @router.get("/resources/{key}/export")
 def export(key:str,r:Request):
-    from reportlab.pdfgen.canvas import Canvas
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
     with db() as c:
         member(c,r)
         x=resource(c,key,"export")
+    return make_pdf(x["pages"])
+
+def make_pdf(pages):
+    from reportlab.pdfgen.canvas import Canvas
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
     font=os.getenv("PDF_FONT","C:/Windows/Fonts/arial.ttf" if os.name=="nt" else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
     check(Path(font).exists(),503,"Föy yazı tipi eksik. Daha sonra tekrar dene.")
     pdfmetrics.registerFont(TTFont("Study",font))
     buf=io.BytesIO()
     pdf=Canvas(buf,pagesize=(595,842))
     banner="Beyza · Kişisel çalışma kopyası · "+uid()[:12]
-    for page in x['pages']:
-        lines=[s for line in page.splitlines() for s in textwrap.wrap(line,50)]
+    for page in pages:
+        lines=[s for line in page.splitlines() for s in (textwrap.wrap(line,50) or [""])]
         for start in range(0,len(lines),36):
             pdf.setFont('Study',11)
             pdf.drawString(40,805,banner)

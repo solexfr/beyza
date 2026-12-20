@@ -75,3 +75,11 @@ def test_research_validates_and_returns_results(monkeypatch):
     assert a.post("/api/me/research", json=dict(query="x")).status_code == 422
     r = a.post("/api/me/research", json=dict(query="fotosentez", scope="academic", depth="deep")).json()
     assert r["results"][0]["site"] == "ornek.edu.tr"
+
+
+def test_result_text_removes_nested_tracking_links():
+    from server.sources import result_text
+    url="https://www.osym.gov.tr/yks?utm_source=openai"
+    assert result_text(f"[ÖSYM – YKS]({url})")=="ÖSYM – YKS"
+    assert result_text(rf"Kitapçıklar. ([osym.gov.tr]\([{url}]({url})))&#x20;")=="Kitapçıklar."
+    assert result_text(f"Metin ([{url}]({url}))")=="Metin"

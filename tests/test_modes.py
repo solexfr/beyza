@@ -34,3 +34,27 @@ def test_mode_prompt_and_language_reach_provider_and_mode_is_saved(monkeypatch):
     assert seen[0][1]["language"] == "İngilizce"
     listed = {t["mode"] for t in s.get("/api/me/threads").json()}
     assert listed == {"LEVEL", "STUDY"}
+
+
+def test_mode_boundaries_before_provider_and_on_generated_response(monkeypatch):
+    import server.chat as chat
+    s = user("modecheck")
+    cases = [
+        ("LEVEL","Kesirleri bana anlat","STUDY"),
+        ("STUDY","YKS matematik quiz hazırla","LEVEL"),
+        ("SUPPORT","Bana bir test hazırla","LEVEL"),
+        ("LEVEL","Sınav kaygısı yaşıyorum","SUPPORT"),
+        ("SUPPORT","Bu soruyu çöz","STUDY"),
+        ("STUDY","Kariyer planımı konuşalım","SUPPORT"),
+    ]
+    for i,(mode,text,target) in enumerate(cases):
+        data=dict(id=f"boundary-{i}",mode=mode,text=text)
+        answer=s.post("/api/chat/turns",json=data).json()["answer"]
+        assert answer["switchTo"]==target and answer["local"]
+    assert not s.get("/api/me/threads").json()
+    monkeypatch.setattr(chat,"chunks",lambda *args:iter(['{"scope":"STUDY","answer":"Ders içeriği"}']))
+    response=s.post("/api/chat/stream",json=dict(id="boundary-stream",mode="LEVEL",text="Bir örnek lütfen"))
+    events=[json.loads(line) for line in response.text.splitlines()]
+    assert not any(e["t"]=="d" for e in events)
+    assert events[-1]["turn"]["answer"]["switchTo"]=="STUDY"
+    assert chat.suggested_mode("42") is None

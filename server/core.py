@@ -41,6 +41,10 @@ def init():
     DATA.mkdir(exist_ok=True,parents=True)
     with db() as c:
         c.executescript(Path(__file__).with_name("schema.sql").read_text(encoding="utf8"))
+        if 'subject' not in {x['name'] for x in c.all('PRAGMA table_info(school_entries)')}:
+            c.execute("ALTER TABLE school_entries ADD COLUMN subject TEXT NOT NULL DEFAULT ''")
+            c.execute("DROP INDEX IF EXISTS calendar_cell")
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS calendar_subject_cell ON school_entries(teacher,student,day,subject) WHERE kind='Ders içi'")
         from .resources import seed
         if 'expires' not in {x["name"] for x in c.all("PRAGMA table_info(jobs)")}:
             c.execute("ALTER TABLE jobs ADD COLUMN expires INTEGER DEFAULT 0")
@@ -49,6 +53,9 @@ def init():
         if "teacher_unread" not in {x["name"] for x in c.all("PRAGMA table_info(offers)")}:
             c.execute("ALTER TABLE offers ADD COLUMN teacher_unread INTEGER DEFAULT 0")
             c.execute("UPDATE offers SET teacher_unread=1,unread=0 WHERE state='asked'")
+        for table in ("notices","offers"):
+            if "created" not in {x["name"] for x in c.all(f"PRAGMA table_info({table})")}:
+                c.execute(f"ALTER TABLE {table} ADD COLUMN created INTEGER")
         seed(c)
         c.execute("DELETE FROM sessions WHERE expires<=?",(now(),))
         c.execute("UPDATE turns SET state='error' WHERE state='pending' and created<?",(now()-60,))

@@ -66,3 +66,31 @@ RESUME: Yeni UI src/ içinde yazılır; UI_FUNKSIONALLIQ.md bölümlerini işare
 01:30 +03 · Sohbet canlı akış: POST /api/chat/stream (NDJSON), Anthropic ve OpenAI SSE akışı, akan JSON'dan answer alanının parça parça çözülmesi, son doğrulama ve kayıt aynı. Arayüzde sözcük sözcük blur + fade girişi, azaltılmış harekette kapalı. Anthropic max_tokens 2000 (uzun yanıtta kesilme vardı). tests/test_stream.py 4 test; Edge ile Sonnet ve GPT gerçek akış: sözcük sayısı kademeli artıyor, bitişte yeniden canlanma yok.
 02:45 +03 · Yeni UI adım 4: girişten sonra ana panel (src/dashboard.tsx): oturum açıkken / bu sayfayı açar; sol şerit ikonları yeniden çizildi (tooltip, aktif durum), hesap menüsü, Sohbet Geçmişi (gerçek sohbetler, Bugün/Dün/Son 7 Gün, arama, silme), ortada ortak ChatView, sağda Kaynaklar. Sunucu: server/sources.py (not, dosya, web sayfası, SSRF koruması, web araştırması), sohbette seçili kaynaklar (notes), /me/threads tüm türler. 'Hoş geldiniz' üstündeki Beyza yazısı kullanıcının soru.ai projesindeki animasyondan uyarlandı (src/intro.tsx). Edge ile 24 kontrol: kayıt, not/web/dosya kaynağı, kaynaklı gerçek yanıt, web araştırması, geçmiş, arama, hesap menüsü, mobil. pytest 58 geçti.
 03:40 +03 · Kullanıcı istekleri: landing başlığında arama, dil seçici (Beyza yanıt dili, src/prefs.ts), yardım ve açık/koyu tema sağ üstte; koyu tema landing ve ana panelde. Sohbetin sağ üstünde üç yanıt modu düğmesi (Seviye ölçme, Psikolojik/sosyal destek ve kariyer, Eğitim desteği); her modun kendi sistem talimatı server/chat.py MODES, mod sohbetle saklanır (tests/test_modes.py). Şerit, Yeni Sohbet, seçili sohbet, Kaynak ekle, Not oluştur dolu kırmızı. '+' menüsü: Dosya veya fotoğraf ekle (Ctrl+U, src/uploads.ts) ve eğik çizgi komutları. Girişten sonra yan panel yerine ana panel. Edge: modes 17, plus 13, panel 13, stream 9, dash 24 kontrol geçti; pytest 60 geçti.
+
+UI güncellemesi · WORKING. Segoe UI, normal metin ağırlıkları, referans çizimlerine göre şerit ve mod ikonları, şerit ipuçlarının katman sırası, Türkçe kaynak bırakma alanı ve ortak başlık araçları uygulandı. Yerel Docker build ve TypeScript kontrolü geçti. Edge üzerinde sentetik oturumla masaüstü paneli, mod seçimi, ipucu, dil, tema, yardım, katalog ve 360 px başlık denetlendi.
+
+Okul takibi · WORKING. Üç okul rolü, öğrenci tarafından verilen ve kaldırılan erişim, öğretmen görevleri, puanlama, özel günlük, devam takvimi ve ebeveyn için yerel eğilim modeli eklendi. Şerit seçim ve hover stilleri güncellendi. Sentetik hesaplarla tests/test_school.py geçti. Docker build ve sağlık kontrolü geçti.
+
+Aylık yoklama ve ders içi değerlendirme · Öğretmen için 1–10, Derste ve Gelmedi seçenekleri, öğrenci için öğretmen bazında salt okunur görünüm eklendi. Sentetik hesaplarla API kaydetme, düzeltme, silme ve yetki kontrolleri geçti. Edge’de sentetik yanıtlarla iki rolün takvimleri doğrulandı. Docker healthy.
+
+Öğrenci takvimi: üstte günler, sağda sabit ders adları. Öğretmen kayıtları ders bazında ayrıldı. Aynı gün iki dersin kaydı API testinde, yatay kaydırmada sağ sütun Edge üzerinde 390 ve 1280 pikselde doğrulandı. Docker healthy.
+Öğrenci takviminde ders adları sol sabit sütuna taşındı. Edge ile 390 ve 1280 px genişlikte yatay kaydırma doğrulandı.
+Yerel Docker veritabanına 6 öğretmen, 6 öğrenci ve 2 yazılı, 2 video, 2 sesli ders yüklendi. 12 giriş, 36 bağlantı, ders okuma ve dört medya dosyasının HTTP yanıtları doğrulandı.
+Sohbet quiz kartı, toplu soru verisi ve animasyonlu yükleme kartı eklendi. Edge sentetik akışında yükleme, yanıtlama ve yeni istek göndermeden sonraki soruya geçiş doğrulandı. 7 test geçti, canlı sağlayıcı testi atlandı.
+Üç AI mod düğmesinin gölgesi ve seçili modun parıltısı kaldırıldı. Üretim derlemesi geçti.
+Quiz sonucu · Ayrı Beyza mesajı, yerel seçenek analizi, geçmişten geri yükleme ve tekrar koruması. Edge sentetik akışında bekleme ve tek mesaj doğrulandı. 8 API testi geçti, Docker healthy. Canlı sağlayıcı testi yapılmadı.
+Sohbet mod sınırları ve yönlendirme düğmesi eklendi. Edge sentetik yanıtta taslak aktarımı ve mod geçişi geçti. 64 test geçti, canlı sağlayıcı testi atlandı. Docker healthy.
+Landing maskotu asistan panelini açar. Edge 1280 ve 390 px tıklama, Escape ve Enter kontrolleri geçti.
+Soru sadeleştirme önizlemesi ve özgün metin kalemi, yöntem odaklı ödev yönlendirmesi, sınav/quiz taslak ve onay akışı, bildirim ve sonuç özeti. Ayrı geçici Docker veritabanında Edge ile öğretmen ve öğrenci akışı geçti. 65 test geçti, canlı AI testi atlandı. Yerel Docker healthy.
+Kaynaklar web sonuçları: başlık, sonuç sayısı, alan adı ve yayıncı etiketi, Ekle/Eklendi görünümü. Edge 1440 ve 390 px sentetik arama, ekleme ve kapatma denetimi geçti. Docker healthy.
+
+Dersler · Mevcut altı ders için kapaklar, konu, seviye ve format filtreleri, sıralama, arama ve ders okuyucu. Edge 1248 ve 390 px katalog ve yerel medya yükleme kontrolleri sentetik oturumla geçti. Web sonuçlarında iç içe Markdown atıfları temizlendi. 34 kaynak ve uygulama testi geçti.
+Bildirimler · Zil altında açılan panel, okuma durumu, zaman, tüm kayıtlar, mentor işlemleri ve sonuç özeti. Edge 1408/390 px sentetik akışlar geçti. 66 otomatik test geçti, 1 atlandı. Docker healthy.
+
+Kurs okuyucu · Video, ses ve yazı için ayrı görünümler, kişisel ilerleme, PDF çalışma notu, ders bağlamında YZ ve not kaydı eklendi. Yerel Docker healthy. 67 test geçti, 1 atlandı. Canlı YZ çağrısı yapılmadı.
+
+Ders içi simgeler · Yön, indirme, tamamlama ve ses kontrolleri ortak SVG çizgisine taşındı. Docker healthy. Edge sentetik oturumla üç formatta 1344 ve 390 px SVG, taşma ve geçiş kontrolleri geçti.
+
+Ders başlığındaki format ve numara etiketi kaldırıldı. Edge sentetik oturumda üç format ve uygulama ekranları kontrol edildi. Okuma ilerlemesi korundu. Docker healthy.
+
+Hesap, erişilebilirlik, ebeveyn kontrolü ve TR/AZ dil seçimi eklendi. Profil menüsü doğrudan hesap ayarlarını açıyor. Önceki PIN’siz bağlantılar ebeveyn onayı bekler. E-posta değişiminde mevcut şifre doğrulanır, dışarı doğrulama postası gönderilmez. Docker healthy.

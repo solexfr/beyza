@@ -23,7 +23,7 @@ def joined(c,k,me):
 def clean(s):
     valid(not re.search(r"@|https?|www\.|whats?app|telegram|instagram|telefon|adresim|(?:\d\D*){7}|kendime zarar|intihar|şifrem",s,re.I),"Genel alanda kişisel bilgi, özel destek veya iletişim bilgisi paylaşma.")
 def notify(c,me,title):
-    c.execute("INSERT INTO notices VALUES(?,?,?,1)",(uid(),me,title))
+    c.execute("INSERT INTO notices(id,owner,title,unread,created) VALUES(?,?,?,1,unixepoch())",(uid(),me,title))
 
 @router.get("/mentors")
 def mentors(r:Request):
@@ -55,7 +55,7 @@ def offer(c,k,me,kind):
     check(k!=me and p["invites"] and not f["muted"] and profile(t)["available"],403,"Davet tercihi veya uygunluk bu işleme izin vermiyor.")
     if kind=="auto" and c.one("SELECT id FROM offers WHERE channel=? AND owner=? AND kind='auto'",k,me):return
     if c.one("SELECT id FROM offers WHERE channel=? AND owner=? AND (state='rejected' OR (expires>? AND state IN ('asked','offered','accepted')))",k,me,now()):return
-    c.execute("INSERT INTO offers(id,channel,owner,kind,state,expires,unread,teacher_unread) VALUES(?,?,?,?,?,?,?,?)",(uid(),k,me,kind,"asked" if kind=="request" else "offered",now()+7*86400,kind!="request",kind=="request"))
+    c.execute("INSERT INTO offers(id,channel,owner,kind,state,expires,unread,teacher_unread,created) VALUES(?,?,?,?,?,?,?,?,unixepoch())",(uid(),k,me,kind,"asked" if kind=="request" else "offered",now()+7*86400,kind!="request",kind=="request"))
 
 @router.post("/channels/{k}/{action}")
 def membership(k:str,action:Literal["join","leave","block","mute","unmute","request","invite","unblock"],r:Request,target:str=""):
@@ -183,7 +183,7 @@ def inbox(c,u):
         teacher_unread=o.pop("teacher_unread")
         if o["sender"]:o["unread"]=teacher_unread
         o.pop("owner")
-    return dict(offers=offers,notices=c.all("SELECT id,title,unread FROM notices WHERE owner=? ORDER BY rowid DESC",me))
+    return dict(offers=offers,notices=c.all("SELECT id,title,unread,created,EXISTS(SELECT 1 FROM task_details WHERE notice=notices.id) result FROM notices WHERE owner=? ORDER BY rowid DESC",me))
 
 @router.get("/inbox")
 def listing(r:Request):
@@ -226,7 +226,7 @@ def decide(key:str,action:Literal["accept","decline","cancel","open","read"],r:R
         else:
             current(o["state"]==("offered" if student else "asked"))
             state=("accepted" if student else "offered") if action=="accept" else "rejected"
-        c.execute("UPDATE offers SET state=?,unread=?,teacher_unread=? WHERE id=?",(state,not student,student,key))
+        c.execute("UPDATE offers SET state=?,unread=?,teacher_unread=?,created=unixepoch() WHERE id=?",(state,not student,student,key))
         return {}
 
 class Support(Input):

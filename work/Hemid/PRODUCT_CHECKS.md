@@ -75,3 +75,7 @@ Kimlik biçimi GAP-001, GAP-002. Uygulama iyileştirmesini yalnız bitmiş adayd
 | GAP-005 | Misafirken /chat?mode=SUPPORT veya LEVEL | Giriş dönüşünde sorgu dizesi düşüyor, kullanıcı yanlış bölüme dönüyordu. Dönüş adresi sorgu ve konumu korur. | FIXED | modules.spec.ts › AT62, AT63, AT80 |
 | GAP-006 | Ayarlar · geçersiz ad | Hata yalnız genel uyarıdaydı, alan işaretlenmiyordu. aria-invalid, alan altı hata ve odak eklendi. | FIXED | acceptance.spec.ts › AT39 |
 | GAP-007 | Panel · bozuk veya null öneri yanıtı | Bozuk yanıt bileşeni çökertebiliyordu. Yanıt doğrulanır, bileşen düzeyinde Tekrar dene gösterilir. | FIXED | acceptance.spec.ts › AT55 |
+
+Kurs okuyucu · Edge 1344 ve 390 px, altı sunum dersi, medya yükleme, ses oynatma, uygulamaya geçiş, PDF indirme ve kataloğa dönüş geçti. tests/test_lesson.py kişisel ilerleme, yetki ve hesap ayrımını doğruladı.
+
+Ayarlar · tests/test_settings.py, tests/test_school.py ve tests/settings.spec.ts. 68 sunucu testi geçti, 1 atlandı. Edge 3 senaryo geçti. 390 px ve %150 büyütmede taşma, tercih kalıcılığı, odak, PIN, erişim ve parola değerinin seslendirilmemesi kontrol edildi. Okuyucu testi sentetik ses arayüzüyle yapıldı. Ayrı Edge denemesinde yerel ses oynatma tamamlandı, TR/AZ yerel sesi bulunmadı.

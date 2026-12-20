@@ -1,10 +1,12 @@
+import {useUi} from './locale'
 // Beyza sohbeti. ChatView hem yan panelde (ekranın sağ %35'i) hem ana panelin ortasında kullanılır.
 // Gerçek sohbet, canlı akışla: POST /api/chat/stream (NDJSON), geçmiş: GET /api/me/threads, GET /api/threads/{id}.
-import {useCallback, useEffect, useRef, useState} from 'react'
+import {Fragment, useCallback, useEffect, useRef, useState} from 'react'
 import {Link, useLocation, useNavigate} from 'react-router-dom'
 import {api, read, save, stream} from './api'
 import {useSession} from './session'
 import {Wordmark} from './landing'
+import {QuizCard, QuizSkeleton, type Quiz} from './quiz-card'
 import {BeyzaIntro} from './intro'
 import {useLang} from './prefs'
 import {ACCEPT, uploadSource} from './uploads'
@@ -13,16 +15,17 @@ import * as I from './icons'
 type Mode = 'STUDY' | 'LEVEL' | 'SUPPORT'
 type Model = 'openai' | 'anthropic'
 type Depth = 'Kısa' | 'Orta' | 'Ayrıntılı'
-type Answer = {text: string, course?: string, refs?: number[], local?: boolean, urgent?: boolean} | null
-type Row = {id: string, text: string, state: 'pending' | 'done' | 'error' | 'removed', answer: Answer, problem?: string, live?: string, animate?: boolean}
+type Review = {picks:(number|null)[],text:string}
+type Answer = {text: string, switchTo?:Mode, review?:Review, quiz?: Quiz, course?: string, refs?: number[], local?: boolean, urgent?: boolean} | null
+type Row = {reviewing?:(number|null)[],reviewError?:string,id: string, text: string, state: 'pending' | 'done' | 'error' | 'removed', answer: Answer, problem?: string, live?: string, quizPending?: boolean, animate?: boolean}
 
 // Yanıt modları. Arayüz aynı sohbet olarak kalır; mod yalnız Beyza'nın yanıt verme biçimini (sunucudaki sistem
 // talimatını, server/chat.py MODES) değiştirir ve sohbetle birlikte saklanır. Yeni mod eklemek için iki listeye de ekle.
 type ModeInfo = {key: Mode, label: string, hint: string, Icon: (p: {size?: number}) => React.JSX.Element}
 export const modeList: ModeInfo[] = [
-  {key: 'LEVEL', label: 'Seviye ölçme', hint: 'Farklı soru türleriyle bir konudaki seviyeni ölçer.', Icon: I.Gauge},
+  {key: 'LEVEL', label: 'Seviye ölçme', hint: 'Quiz çözer, seviyeni ölçer ve sonuçlarını değerlendirirsin.', Icon: I.Quiz},
   {key: 'SUPPORT', label: 'Psikolojik, sosyal destek ve kariyer', hint: 'Duygular, ilişkiler, motivasyon ve kariyer planı için destek.', Icon: I.Heart},
-  {key: 'STUDY', label: 'Eğitim desteği', hint: 'Okul dersleri ve diğer alanlarda konu anlatımı ve ödev yardımı.', Icon: I.Book},
+  {key: 'STUDY', label: 'Eğitim desteği', hint: 'Okul dersleri ve diğer alanlarda konu anlatımı ve ödev yardımı.', Icon: I.Cards},
 ]
 export const modes: [Mode, string][] = modeList.map(m => [m.key, m.label])
 const models: [Model, string][] = [['anthropic', 'Sonnet 5.5'], ['openai', 'GPT-6.2 Sol']]
@@ -47,6 +50,8 @@ export function useChat() {
 type ViewProps = {cfg: ChatCfg, update: (v: Partial<ChatCfg>) => void, close?: () => void, notes?: string[], onSaved?: () => void, historyMenu?: boolean, onLeave?: () => void}
 
 export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu = true, onLeave}: ViewProps) {
+  const ui = useUi()
+
   const {user} = useSession(), loc = useLocation(), nav = useNavigate()
   const owner = user ? user.id : ''
   const [rows, setRows] = useState<Row[]>([])
@@ -104,18 +109,40 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
     const from = thread.current
     // Yanıt beklenirken başka bir görüşmeye geçilirse bu görüşmenin kimliği ekrana geri yazılmaz.
     const adopt = (id: string) => { if (id && thread.current === from && id !== from) { local.current = id; thread.current = id; update({thread: id}) } }
-    setRows(rs => [...rs.filter(r => r.id !== row.id), {...row, state: 'pending', problem: undefined, live: undefined}])
+    const wantsQuiz = (s:string) => /(?:\bquiz|\btest\b|çoktan seçmeli|soru seti|soruluk|اختبار)/iu.test(s)
+    const previous=rows.filter(r=>r.id!==row.id).at(-1)
+    const quizPending=cfg.mode==='LEVEL' && (wantsQuiz(row.text) || !!(previous && !previous.answer?.quiz && wantsQuiz(previous.text) && previous.answer?.text.includes('?')))
+    setRows(rs => [...rs.filter(r => r.id !== row.id), {...row, quizPending, state: 'pending', problem: undefined, live: undefined}])
     try {
       const used = [...new Set([...notes, ...files.filter(x => x.id).map(x => x.id!)])].slice(-8)
       const r = await stream('chat/stream', {id: row.id, text: row.text, mode: cfg.mode, model: cfg.model, depth: cfg.depth, language: lang, consent, thread: from, retry, notes: used},
         part => setRows(rs => rs.map(x => x.id === row.id ? {...x, live: (x.live || '') + part, animate: true} : x)),
-        ev => { adopt(ev.thread); onSaved?.() })
+        ev => { adopt(ev.thread); onSaved?.() },
+        () => setRows(rs=>rs.map(x=>x.id===row.id?{...x,quizPending:true}:x)))
       adopt(r.thread)
       const state = r.state === 'pending' ? 'error' : r.state // aynı mesaj başka sekmede hâlâ hazırlanıyor
       setRows(rs => rs.map(x => x.id === row.id ? {...x, state, answer: r.answer, live: undefined, problem: r.state === 'error' ? 'Yanıt alınamadı. Tekrar deneyebilirsin.' : r.state === 'pending' ? 'Yanıt hâlâ hazırlanıyor. Biraz sonra tekrar dene.' : undefined} : x))
       setHistory(null); onSaved?.()
     } catch (e) {
       setRows(rs => rs.map(x => x.id === row.id ? {...x, state: 'error', live: undefined, problem: (e as Error).message} : x))
+    }
+  }
+
+  async function reviewQuiz(source:Row,picks:(number|null)[]) {
+    const current=thread.current
+    setRows(rs=>rs.map(row=>row.id===source.id?{...row,reviewing:picks,reviewError:undefined}:row))
+    try {
+      const [review]=await Promise.all([
+        api('chat/quiz-review',{turn:source.id,thread:current,picks,
+          ...(!current?{transient_quiz:source.answer?.quiz}:{})}),
+        new Promise(resolve=>setTimeout(resolve,650))
+      ])
+      if(thread.current!==current) return
+      setRows(rs=>rs.map(row=>row.id===source.id && row.answer
+        ? {...row,reviewing:undefined,answer:{...row.answer,review}} : row))
+      onSaved?.()
+    } catch(e) {
+      setRows(rs=>rs.map(row=>row.id===source.id?{...row,reviewError:(e as Error).message}:row))
     }
   }
 
@@ -180,7 +207,7 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
     if (!SR) { setNote('Tarayıcın sesli yazmayı desteklemiyor. Mesajını klavyeyle yazabilirsin.'); return }
     if (listening) { rec.current?.stop(); return }
     const r = new SR(); rec.current = r
-    r.lang = 'tr-TR'; r.interimResults = false; r.continuous = false
+    r.lang = lang==='Azərbaycanca'?'az-AZ':'tr-TR'; r.interimResults = false; r.continuous = false
     r.onresult = (ev: any) => { const said = Array.from(ev.results).map((x: any) => x[0].transcript).join(' '); setText(v => (v ? v + ' ' : '') + said) }
     r.onerror = (ev: any) => setNote(ev.error === 'not-allowed' ? 'Mikrofon izni verilmedi. Tarayıcı ayarlarından izin verip tekrar dene.' : 'Ses anlaşılamadı. Tekrar dene.')
     r.onend = () => { setListening(false); input.current?.focus() }
@@ -199,56 +226,75 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
 
   return <div className="chat-view">
     {historyMenu && user && <div className="bp-pop bp-history">
-      <button type="button" className="ghost-icon" aria-label="Geçmiş sohbetler" title="Geçmiş sohbetler" aria-haspopup="menu" aria-expanded={menu === 'history'} onClick={openHistory}><I.Bubble size={20} /></button>
-      {menu === 'history' && <div className="bp-menu left down" role="menu" aria-label="Geçmiş sohbetler">
-        <button type="button" role="menuitem" onClick={() => fresh()}>+ Yeni sohbet</button>
-        <p className="bp-menu-title">Geçmiş sohbetler</p>
-        {history === null && <p className="bp-menu-note">Yükleniyor…</p>}
-        {history && history.length === 0 && <p className="bp-menu-note">Kayıtlı sohbet yok.</p>}
+      <button type="button" className="ghost-icon" aria-label={ui("Geçmiş sohbetler")} title={ui("Geçmiş sohbetler")} aria-haspopup="menu" aria-expanded={menu === 'history'} onClick={openHistory}><I.Bubble size={20} /></button>
+      {menu === 'history' && <div className="bp-menu left down" role="menu" aria-label={ui("Geçmiş sohbetler")}>
+        <button type="button" role="menuitem" onClick={() => fresh()}>{ui("+ Yeni sohbet")}</button>
+        <p className="bp-menu-title">{ui("Geçmiş sohbetler")}</p>
+        {history === null && <p className="bp-menu-note">{ui("Yükleniyor…")}</p>}
+        {history && history.length === 0 && <p className="bp-menu-note">{ui("Kayıtlı sohbet yok.")}</p>}
         {history && history.slice(0, 12).map(h => <button key={h.id} type="button" role="menuitem" aria-current={cfg.thread === h.id ? 'true' : undefined} onClick={() => { setMenu(''); update({thread: h.id, ...((h as any).mode ? {mode: (h as any).mode} : {})}) }}>{h.title}</button>)}
       </div>}
     </div>}
-    {user && <div className="mode-switch" role="radiogroup" aria-label="Yanıt modu">
-      {modeList.map(m => <button key={m.key} type="button" role="radio" aria-checked={cfg.mode === m.key} className={'mode-btn' + (cfg.mode === m.key ? ' on' : '')} aria-label={m.label + '. ' + m.hint} data-tip={m.label} disabled={busy} onClick={() => switchMode(m.key)}><m.Icon /></button>)}
+    {user && <div className="mode-switch" role="radiogroup" aria-label={ui("Yanıt modu")}>
+      {modeList.map(m => <button key={m.key} type="button" role="radio" aria-checked={cfg.mode === m.key} className={'mode-btn' + (cfg.mode === m.key ? ' on' : '')} aria-label={ui(m.label) + '. ' + ui(m.hint)} data-tip={ui(m.label)} disabled={busy} onClick={() => switchMode(m.key)}><m.Icon /></button>)}
     </div>}
     <div className="bp-body" ref={list}>
-      {loading && <p className="bp-status" role="status">Sohbet yükleniyor…</p>}
+      {loading && <p className="bp-status" role="status">{ui("Sohbet yükleniyor…")}</p>}
       {empty && <div className="bp-welcome">
         {user
-          ? <BeyzaIntro title="Hoş geldiniz!" />
+          ? <BeyzaIntro title={ui("Hoş geldiniz!")} />
           : <>
             <p className="bp-mark"><Wordmark /></p>
-            <h2 className="bp-guest">Beyza'yı kullanmak için giriş yapmanız gerekli</h2>
-            <p className="bp-guest-links"><Link className="btn btn-outline-dark" to="/login" state={{from: loc.pathname}} onClick={onLeave}>Giriş yap</Link><Link className="btn btn-red" to="/register" onClick={onLeave}>Kaydol</Link></p>
+            <h2 className="bp-guest">{ui("Beyza'yı kullanmak için giriş yapmanız gerekli")}</h2>
+            <p className="bp-guest-links"><Link className="btn btn-outline-dark" to="/login" state={{from: loc.pathname}} onClick={onLeave}>{ui("Giriş yap")}</Link><Link className="btn btn-red" to="/register" onClick={onLeave}>{ui("Kaydol")}</Link></p>
           </>}
-        {user && <p className="bp-mode">{modeList.find(m => m.key === cfg.mode)!.label} modu</p>}
+        {user && <p className="bp-mode">{ui(modeList.find(m => m.key === cfg.mode)!.label)} {ui("modu")}</p>}
       </div>}
-      {rows.map(r => <div key={r.id} className="bp-turn">
+      {rows.map(r => <Fragment key={r.id}><div className="bp-turn">
         <p className="bp-user">{r.text}</p>
-        {r.state === 'pending' && !r.live && <p className="bp-status" role="status">Beyza düşünüyor…</p>}
-        {r.state === 'removed' && <p className="bp-answer muted">Erişim kaldırıldı.</p>}
+        {r.state === 'pending' && r.quizPending && <QuizSkeleton />}
+        {r.state === 'pending' && !r.quizPending && !r.live && <p className="bp-status" role="status">{ui("Beyza düşünüyor…")}</p>}
+        {r.state === 'removed' && <p className="bp-answer muted">{ui("Erişim kaldırıldı.")}</p>}
         {/* Akan ve biten yanıt aynı öğede kalır; böylece akış bitince sözcükler yeniden canlanmaz. */}
-        {(r.state === 'pending' && r.live || r.state === 'done' && r.answer) && <div className={'bp-answer' + (r.answer?.urgent ? ' urgent' : '')} role={r.answer?.urgent ? 'alert' : undefined} aria-busy={r.state === 'pending'}>
+        {(r.state === 'pending' && !r.quizPending && r.live || r.state === 'done' && r.answer) && <div className={'bp-answer' + (r.answer?.urgent ? ' urgent' : '')} role={r.answer?.urgent ? 'alert' : undefined} aria-busy={r.state === 'pending'}>
           <Words text={r.state === 'pending' ? r.live! : r.answer!.text} live={r.state === 'pending'} animate={r.animate} />
-          {r.state === 'done' && r.answer?.refs && r.answer.refs.length > 0 && <p className="bp-refs">Kaynak sayfa: {r.answer.refs.join(', ')}</p>}
-          {r.state === 'done' && r.answer?.course && <Link className="text-link" to={'/courses/' + encodeURIComponent(r.answer.course)}>Önerilen derse git</Link>}
+          {r.answer?.switchTo && <button type="button" className="btn btn-red" disabled={busy}
+            onClick={()=>{
+              const target=r.answer?.switchTo
+              if(!target) return
+              switchMode(target)
+              if(!text.trim()) setText(r.text)
+              input.current?.focus()
+            }}>{modeList.find(m=>m.key===r.answer?.switchTo)?.label} {ui("moduna geç")}</button>}
+          {r.state === 'done' && r.answer?.quiz && <QuizCard quiz={r.answer.quiz}
+            completed={r.answer.review?.picks ?? r.reviewing}
+            onFinish={picks=>reviewQuiz(r,picks)}/>}
+          {r.state === 'done' && r.answer?.refs && r.answer.refs.length > 0 && <p className="bp-refs">{ui("Kaynak sayfa:")} {r.answer.refs.join(', ')}</p>}
+          {r.state === 'done' && r.answer?.course && <Link className="text-link" to={'/courses/' + encodeURIComponent(r.answer.course)}>{ui("Önerilen derse git")}</Link>}
         </div>}
         {r.state === 'error' && <div className="bp-error" role="alert">
           <span>{r.problem || 'Yanıt alınamadı.'}</span>
-          <button type="button" className="text-link" onClick={() => ask(r, true)}>Tekrar dene</button>
+          <button type="button" className="text-link" onClick={() => ask(r, true)}>{ui("Tekrar dene")}</button>
         </div>}
-      </div>)}
+      </div>
+      {(r.reviewing || r.answer?.review) && <article className="bp-turn quiz-review" aria-label={ui("Beyza quiz analizi")}>
+        {r.answer?.review ? <div className="bp-answer"><Words text={r.answer.review.text} animate={r.animate}/></div>
+          : r.reviewError ? <div className="bp-error" role="alert">{r.reviewError}
+            <button type="button" className="text-link" onClick={()=>reviewQuiz(r,r.reviewing!)}>{ui("Tekrar dene")}</button>
+          </div> : <p className="bp-status" role="status">{ui("Beyza sonuçlarını analiz ediyor…")}</p>}
+      </article>}
+      </Fragment>)}
     </div>
 
     <form className="bp-compose" onSubmit={send}>
       {note && <p className="bp-note" role="alert">{note}</p>}
-      {user && notes.length > 0 && <p className="bp-using">{notes.length} kaynak bu sohbette kullanılıyor</p>}
-      {cfg.mode === 'SUPPORT' && user && <label className="bp-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> Bu görüşmede mesajımı seçtiğim dış yapay zekâ sağlayıcısına göndermeyi kabul ediyorum.</label>}
-      {matches.length > 0 && <div className="slash-menu" role="listbox" id="bp-slash" aria-label="Eğik çizgi komutları">
+      {user && notes.length > 0 && <p className="bp-using">{notes.length} {ui("kaynak bu sohbette kullanılıyor")}</p>}
+      {cfg.mode === 'SUPPORT' && user && <label className="bp-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> {ui("Bu görüşmede mesajımı seçtiğim dış yapay zekâ sağlayıcısına göndermeyi kabul ediyorum.")}</label>}
+      {matches.length > 0 && <div className="slash-menu" role="listbox" id="bp-slash" aria-label={ui("Eğik çizgi komutları")}>
         {matches.map((c, i) => <button key={c.cmd} type="button" role="option" id={'bp-cmd-' + i} aria-selected={i === pick} className={i === pick ? 'on' : ''} onMouseEnter={() => setPick(i)} onClick={() => run(c)}><code>{c.cmd}</code><span>{c.label}</span></button>)}
       </div>}
       <div className="bp-box">
-        {files.length > 0 && <ul className="bp-files" aria-label="Eklenen dosyalar">
+        {files.length > 0 && <ul className="bp-files" aria-label={ui("Eklenen dosyalar")}>
           {files.map(x => <li key={x.key} className={x.error ? 'bad' : ''}>
             <I.Doc size={15} /><span className="name">{x.name}</span>
             <span className="state" role={x.error ? 'alert' : 'status'}>{x.error || (x.id ? 'Eklendi' : 'Okunuyor…')}</span>
@@ -256,7 +302,7 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
           </li>)}
         </ul>}
         <label htmlFor="bp-text" className="sr-only">Mesajın</label>
-        <textarea id="bp-text" ref={input} rows={1} value={text} placeholder="Bugün size nasıl yardımcı olabilirim?" maxLength={4000}
+        <textarea id="bp-text" ref={input} rows={1} value={text} placeholder={cfg.mode==='LEVEL'?ui("Hangi konuda seviyeni ölçelim?"):cfg.mode==='SUPPORT'?ui('Neler hissediyorsun?'):ui('Hangi konuyu öğrenmek istersin?')} maxLength={4000}
           role={matches.length ? 'combobox' : undefined} aria-expanded={matches.length ? true : undefined} aria-controls={matches.length ? 'bp-slash' : undefined} aria-activedescendant={matches.length ? 'bp-cmd-' + pick : undefined}
           onChange={e => { setText(e.target.value); if (note) setNote('') }}
           onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); attach(e.clipboardData.files) } }}
@@ -268,28 +314,28 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
         <input ref={picker} type="file" hidden multiple accept={ACCEPT} onChange={e => { if (e.target.files) attach(e.target.files); e.target.value = '' }} />
         <div className="bp-tools">
           <div className="bp-pop">
-            <button type="button" className="bp-plus" aria-label="Ekle ve komutlar" aria-haspopup="menu" aria-expanded={menu === 'plus'} onClick={openPlus}><I.Plus /></button>
-            {menu === 'plus' && <div className="plus-menu" role="menu" aria-label="Ekle"
+            <button type="button" className="bp-plus" aria-label={ui("Ekle ve komutlar")} aria-haspopup="menu" aria-expanded={menu === 'plus'} onClick={openPlus}><I.Plus /></button>
+            {menu === 'plus' && <div className="plus-menu" role="menu" aria-label={ui("Ekle")}
               onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]')]; const i = items.indexOf(document.activeElement as HTMLElement); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus() } }}>
-              <button type="button" role="menuitem" autoFocus onClick={choose}><I.Clip /><span>Dosya veya fotoğraf ekle</span><kbd>Ctrl+U</kbd></button>
-              <button type="button" role="menuitem" onClick={() => { setMenu(''); setText('/'); input.current?.focus() }}><I.Slash /><span>Eğik çizgi komutları</span></button>
+              <button type="button" role="menuitem" autoFocus onClick={choose}><I.Clip /><span>{ui("Dosya veya fotoğraf ekle")}</span><kbd>Ctrl+U</kbd></button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(''); setText('/'); input.current?.focus() }}><I.Slash /><span>{ui("Eğik çizgi komutları")}</span></button>
             </div>}
           </div>
           <span className="bp-grow" />
           <div className="bp-pop">
             <button type="button" className="bp-model" aria-label={'Model ve yanıt düzeyi: ' + modelName + ', ' + cfg.depth} aria-expanded={menu === 'model'} onClick={() => setMenu(menu === 'model' ? '' : 'model')}>
-              {modelName} <span>{cfg.depth}</span>
+              {modelName} <span>{ui(cfg.depth)}</span>
             </button>
             {menu === 'model' && <div className="bp-menu right" role="menu">
               <p className="bp-menu-title">Model</p>
               {models.map(([k, label]) => <button key={k} type="button" role="menuitemradio" aria-checked={cfg.model === k} onClick={() => update({model: k})}>{label}{cfg.model === k && <span aria-hidden="true"> ✓</span>}</button>)}
-              <p className="bp-menu-title">Yanıt düzeyi</p>
-              {depths.map(d => <button key={d} type="button" role="menuitemradio" aria-checked={cfg.depth === d} onClick={() => { update({depth: d}); setMenu('') }}>{d}{cfg.depth === d && <span aria-hidden="true"> ✓</span>}</button>)}
+              <p className="bp-menu-title">{ui("Yanıt düzeyi")}</p>
+              {depths.map(d => <button key={d} type="button" role="menuitemradio" aria-checked={cfg.depth === d} onClick={() => { update({depth: d}); setMenu('') }}>{ui(d)}{cfg.depth === d && <span aria-hidden="true"> ✓</span>}</button>)}
             </div>}
           </div>
           {text.trim()
-            ? <button type="submit" className="bp-icon bp-send" aria-label="Gönder" disabled={busy}><I.Send /></button>
-            : <button type="button" className={'bp-icon' + (listening ? ' on' : '')} aria-label={listening ? 'Dinlemeyi durdur' : 'Sesle yaz'} aria-pressed={listening} onClick={speak}><I.Mic /></button>}
+            ? <button type="submit" className="bp-icon bp-send" aria-label={ui("Gönder")} disabled={busy}><I.Send /></button>
+            : <button type="button" className={'bp-icon' + (listening ? ' on' : '')} aria-label={listening ? ui("Dinlemeyi durdur") : ui("Sesle yaz")} aria-pressed={listening} onClick={speak}><I.Mic /></button>}
         </div>
       </div>
     </form>
@@ -298,12 +344,14 @@ export function ChatView({cfg, update, close, notes = [], onSaved, historyMenu =
 
 // Yan panel: ekranın sağ %35'i, sayfa sola daralır.
 export function BeyzaPanel({close}: {close: () => void}) {
+  const ui = useUi()
+
   const {cfg, update} = useChat()
   useEffect(() => { document.documentElement.classList.add('panel-open'); return () => document.documentElement.classList.remove('panel-open') }, [])
-  return <aside id="yan-panel" className="beyza-panel" aria-label="Beyza asistan paneli">
+  return <aside id="yan-panel" className="beyza-panel" aria-label={ui("Beyza asistan paneli")}>
     <div className="bp-top">
-      <button type="button" className="bp-icon" aria-label="Yan paneli kapat" title="Paneli kapat" onClick={close}><I.PanelLeft /></button>
-      {cfg.thread && <button type="button" className="bp-new" onClick={() => update({thread: ''})}>Yeni sohbet</button>}
+      <button type="button" className="bp-icon" aria-label={ui("Yan paneli kapat")} title={ui("Paneli kapat")} onClick={close}><I.PanelLeft /></button>
+      {cfg.thread && <button type="button" className="bp-new" onClick={() => update({thread: ''})}>{ui("Yeni sohbet")}</button>}
     </div>
     <ChatView cfg={cfg} update={update} close={close} onLeave={close} />
   </aside>

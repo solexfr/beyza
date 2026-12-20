@@ -1,3 +1,4 @@
+import {useUi} from './locale'
 // Yeni arayüz. Eski arayüz legacy/ui-v1 içinde, korunacak işlevler UI_FUNKSIONALLIQ.md listesinde.
 import {useLayoutEffect} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -6,17 +7,24 @@ import {Landing, Soon} from './landing'
 import {Login, Register} from './auth'
 import {SessionProvider, useSession} from './session'
 import {AppShell, Dashboard, ShellSoon} from './dashboard'
+import {HelpPage, ResourceSearch} from './header-pages'
+import {SchoolPage} from './school'
+import {LessonPage} from './lesson'
+import {Settings} from './settings'
+import {Access} from './access'
 import './style.css'
 
 function Shell() {
+  const ui = useUi()
+
   const {pathname, hash} = useLocation(), {user} = useSession()
   useLayoutEffect(() => {
     const el = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null
     if (el) el.scrollIntoView()
     else window.scrollTo(0, 0)
   }, [pathname, hash, user === undefined])
-  if (user === undefined) return <p role="status" className="booting">Oturum kontrol ediliyor…</p>
-  return <Outlet />
+  if (user === undefined) return <p role="status" className="booting">{ui("Oturum kontrol ediliyor…")}</p>
+  return <><Access/><Outlet /></>
 }
 
 // Oturum açıkken ana sayfa yerine ana panel açılır.
@@ -25,8 +33,15 @@ function Member({title}: {title: string}) { const {user} = useSession(); return 
 
 const router = createBrowserRouter([{element: <SessionProvider><Shell /></SessionProvider>, children: [
   {path: '/', element: <Home />},
+  {path: '/school', element: <SchoolPage />},
+  {path: '/courses', element: <ResourceSearch courses />},
+  {path: '/courses/:id', element: <LessonPage />},
   {path: '/courses/*', element: <Member title="Dersler" />},
   {path: '/community/*', element: <Member title="Topluluk ve mentorlar" />},
+  {path: '/resources', element: <ResourceSearch />},
+  {path: '/settings/help', element: <HelpPage />},
+  {path: '/settings', element: <Settings />},
+  {path: '/settings/:section', element: <Settings />},
   {path: '/settings/*', element: <Member title="Ayarlar" />},
   {path: '/login', element: <Login />},
   {path: '/register', element: <Register />},

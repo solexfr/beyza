@@ -1,10 +1,11 @@
+import {useUi} from './locale'
 // Girişten sonraki ana panel (kullanıcının dashboard görüntüsü): üst çubuk, sol ikon şeridi,
 // Sohbet Geçmişi, ortada Beyza sohbeti, sağda Kaynaklar. Oturum açıkken "/" bu sayfayı açar.
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {Link, NavLink, useNavigate} from 'react-router-dom'
 import {api, read, save} from './api'
 import {useSession} from './session'
-import {Logo} from './landing'
+import {HeaderTools, Logo} from './landing'
 import {ChatView, useChat, modes} from './panel'
 import * as I from './icons'
 import {ACCEPT, checkFile, uploadSource, type Source} from './uploads'
@@ -12,11 +13,14 @@ import {ACCEPT, checkFile, uploadSource, type Source} from './uploads'
 // ---------- Kabuk: üst çubuk + sol şerit ----------
 const rail: [string, string, (p: {size?: number}) => React.JSX.Element][] = [
   ['/', 'Beyza Asistan', I.Sparkles],
-  ['/courses', 'Dersler', I.Cap],
-  ['/community', 'Topluluk ve mentorlar', I.Users],
+  ['/school', 'Okul takibi', I.Cards],
+  ['/courses', 'Dersler', I.Slides],
+  ['/community', 'Topluluk ve mentorlar', I.MapIcon],
 ]
 
 export function AppShell({children}: {children: React.ReactNode}) {
+  const ui = useUi()
+
   const {user, logout} = useSession(), nav = useNavigate()
   const [account, setAccount] = useState(false), [busy, setBusy] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -36,28 +40,28 @@ export function AppShell({children}: {children: React.ReactNode}) {
   }
 
   return <div className="app">
-    <header className="app-top"><Logo /></header>
+    <header className="app-top"><Logo /><div className="header-actions"><HeaderTools /></div></header>
     <div className="app-body">
-      <nav className="rail" aria-label="Ana menü">
+      <nav className="rail" aria-label={ui("Ana menü")}>
         <ul className="rail-main">
           {rail.map(([to, label, Icon]) => <li key={to}>
-            <NavLink to={to} end className="rail-btn" aria-label={label} data-tip={label}><Icon /></NavLink>
+            <NavLink to={to} end className="rail-btn" aria-label={ui(label)} data-tip={ui(label)}><Icon /></NavLink>
           </li>)}
         </ul>
         <div className="rail-foot">
           <div className="rail-account" ref={box}>
-            <button type="button" className="rail-item" aria-haspopup="menu" aria-expanded={account} onClick={() => setAccount(v => !v)}>
+            <button type="button" className="rail-item" aria-label={ui("Hesap")} data-tip={account ? undefined : ui("Hesap")} aria-haspopup="menu" aria-expanded={account} onClick={() => setAccount(v => !v)}>
               <span className="avatar" aria-hidden="true">{initials}<i className="online" /></span>
-              <span>Account</span>
+              <span>{ui("Hesap")}</span>
             </button>
-            {account && <div className="account-menu" role="menu" aria-label="Hesap">
+            {account && <div className="account-menu" role="menu" aria-label={ui("Hesap")}>
               <p className="account-name">{name}</p>
               <p className="account-mail">{user?.email}</p>
-              <Link role="menuitem" to="/settings" onClick={() => setAccount(false)}><I.Gear size={18} /> Ayarlar</Link>
-              <button role="menuitem" type="button" disabled={busy} onClick={leave}><I.Logout /> Çıkış yap</button>
+              <Link role="menuitem" to="/settings/account" onClick={() => setAccount(false)}><I.Sliders size={18} /> Ayarlar</Link>
+              <button role="menuitem" type="button" disabled={busy} onClick={leave}><I.Logout /> {ui("Çıkış yap")}</button>
             </div>}
           </div>
-          <NavLink to="/settings" className="rail-item" data-tip="Ayarlar"><I.Gear /><span>Settings</span></NavLink>
+          <NavLink to="/settings" className="rail-item" aria-label="Ayarlar" data-tip="Ayarlar"><I.Sliders /><span>Ayarlar</span></NavLink>
         </div>
       </nav>
       <main className="app-main">{children}</main>
@@ -66,11 +70,13 @@ export function AppShell({children}: {children: React.ReactNode}) {
 }
 
 export function ShellSoon({title}: {title: string}) {
+  const ui = useUi()
+
   return <div className="shell-soon">
     <img src="/brand/beyza-robot.webp" alt="" width={115} height={160} />
     <h1>{title}</h1>
-    <p>Bu bölüm yeni arayüzde hazırlanıyor. Şimdilik Beyza Asistan ile çalışmaya devam edebilirsin.</p>
-    <Link className="btn btn-red pill" to="/">Beyza Asistan'a dön</Link>
+    <p>{ui("Bu bölüm yeni arayüzde hazırlanıyor. Şimdilik Beyza Asistan ile çalışmaya devam edebilirsin.")}</p>
+    <Link className="btn btn-red pill" to="/">{ui("Beyza Asistan'a dön")}</Link>
   </div>
 }
 
@@ -86,6 +92,8 @@ function groups(list: Thread[]) {
 }
 
 export function Dashboard() {
+  const ui = useUi()
+
   const {user} = useSession()
   const {cfg, update} = useChat()
   const [threads, setThreads] = useState<Thread[] | null>(null)
@@ -94,9 +102,10 @@ export function Dashboard() {
   const [confirm, setConfirm] = useState('')
   const [notes, setNotes] = useState<string[]>(() => { try { return JSON.parse(read('beyza-sources-on:' + (user?.id || '')) || '[]') } catch { return [] } })
   // Dar ekranda Kaynaklar sohbetin üstünü kapatan bir çekmece olduğu için kapalı başlar.
-  const narrow = () => window.innerWidth <= 1100
+  const narrow = () => user?.profile.focus || document.documentElement.clientWidth <= 1100
   const [sourcesOpen, setSourcesOpen] = useState(() => !narrow() && read('beyza-sources-col') !== '0')
   const [historyOpen, setHistoryOpen] = useState(false)
+  useEffect(()=>{if(user?.profile.focus){setSourcesOpen(false);setHistoryOpen(false)}},[user?.profile.focus])
   const find = useRef<HTMLInputElement>(null)
 
   const reload = useCallback(() => {
@@ -125,24 +134,24 @@ export function Dashboard() {
   return <div className={'dash' + (sourcesOpen ? '' : ' no-sources') + (historyOpen ? ' history-open' : '')}>
     <section className="history" aria-labelledby="history-title">
       <div className="history-head">
-        <h2 id="history-title">Sohbet Geçmişi</h2>
-        <button type="button" className="ghost-icon" aria-label="Sohbetlerde ara" aria-pressed={searching} onClick={() => { setSearching(v => !v); setQuery('') }}><I.Find /></button>
+        <h2 id="history-title">{ui("Sohbet Geçmişi")}</h2>
+        <button type="button" className="ghost-icon" aria-label={ui("Sohbetlerde ara")} aria-pressed={searching} onClick={() => { setSearching(v => !v); setQuery('') }}><I.Find /></button>
       </div>
-      {searching && <input ref={find} className="history-find" type="search" placeholder="Sohbet ara…" aria-label="Sohbet ara" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { setSearching(false); setQuery('') } }} />}
-      <button type="button" className="new-chat" onClick={() => { update({thread: ''}); setHistoryOpen(false) }}><I.Plus /> Yeni Sohbet</button>
+      {searching && <input ref={find} className="history-find" type="search" placeholder={ui("Sohbet ara…")} aria-label={ui("Sohbet ara")} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { setSearching(false); setQuery('') } }} />}
+      <button type="button" className="new-chat" onClick={() => { update({thread: ''}); setHistoryOpen(false) }}><I.Plus /> {ui("Yeni Sohbet")}</button>
       <div className="history-list">
-        {threads === null && !fail && <p className="muted-line" role="status">Sohbetler yükleniyor…</p>}
-        {fail && <p className="muted-line" role="alert">{fail} <button type="button" className="text-link" onClick={reload}>Tekrar dene</button></p>}
-        {threads && threads.length === 0 && <p className="muted-line">Henüz sohbet yok. İlk sorunu yazarak başla.</p>}
-        {threads && threads.length > 0 && shown.length === 0 && <p className="muted-line">“{query}” ile eşleşen sohbet yok.</p>}
+        {threads === null && !fail && <p className="muted-line" role="status">{ui("Sohbetler yükleniyor…")}</p>}
+        {fail && <p className="muted-line" role="alert">{fail} <button type="button" className="text-link" onClick={reload}>{ui("Tekrar dene")}</button></p>}
+        {threads && threads.length === 0 && <p className="muted-line">{ui("Henüz sohbet yok. İlk sorunu yazarak başla.")}</p>}
+        {threads && threads.length > 0 && shown.length === 0 && <p className="muted-line">“{query}{ui("” ile eşleşen sohbet yok.")}</p>}
         {groups(shown).map(([label, list]) => <div key={label} className="history-group">
-          <h3>{label}</h3>
+          <h3>{ui(label)}</h3>
           <ul>{list.map(t => <li key={t.id} className={cfg.thread === t.id ? 'active' : ''}>
             {confirm === t.id
-              ? <div className="confirm-row" role="group" aria-label="Sohbeti sil">
-                  <span>Silinsin mi?</span>
+              ? <div className="confirm-row" role="group" aria-label={ui("Sohbeti sil")}>
+                  <span>{ui("Silinsin mi?")}</span>
                   <button type="button" className="text-link" onClick={() => drop(t)}>Sil</button>
-                  <button type="button" className="text-link muted" onClick={() => setConfirm('')}>Vazgeç</button>
+                  <button type="button" className="text-link muted" onClick={() => setConfirm('')}>{ui("Vazgeç")}</button>
                 </div>
               : <>
                   <button type="button" className="history-item" aria-current={cfg.thread === t.id ? 'true' : undefined} title={modes.find(m => m[0] === t.mode)?.[1]} onClick={() => pick(t)}><I.Bubble /><span>{t.title}</span></button>
@@ -153,28 +162,40 @@ export function Dashboard() {
       </div>
     </section>
 
-    <section className="center" aria-label="Beyza sohbet">
+    <section className="center" aria-label={ui("Beyza sohbet")}>
       <div className="center-tools">
-        <button type="button" className="ghost-icon history-toggle" aria-label="Sohbet geçmişini göster" onClick={() => setHistoryOpen(v => !v)}><I.Bubble size={20} /></button>
-        {!sourcesOpen && <button type="button" className="ghost-icon" aria-label="Kaynaklar sütununu aç" title="Kaynaklar" onClick={() => toggleSources(true)}><I.PanelRight /></button>}
+        <button type="button" className="ghost-icon history-toggle" aria-label={ui("Sohbet geçmişini göster")} onClick={() => setHistoryOpen(v => !v)}><I.Bubble size={20} /></button>
+        {!sourcesOpen && <button type="button" className="ghost-icon" aria-label={ui("Kaynaklar sütununu aç")} title={ui("Kaynaklar")} onClick={() => toggleSources(true)}><I.PanelRight /></button>}
       </div>
       <ChatView cfg={cfg} update={update} notes={notes} onSaved={reload} historyMenu={false} />
     </section>
 
     {sourcesOpen && <Sources onClose={() => toggleSources(false)} onSelected={setNotes} />}
-    {sourcesOpen && <button type="button" className="scrim scrim-sources" aria-label="Kaynakları kapat" onClick={() => toggleSources(false)} />}
-    {historyOpen && <button type="button" className="scrim" aria-label="Sohbet geçmişini kapat" onClick={() => setHistoryOpen(false)} />}
+    {sourcesOpen && <button type="button" className="scrim scrim-sources" aria-label={ui("Kaynakları kapat")} onClick={() => toggleSources(false)} />}
+    {historyOpen && <button type="button" className="scrim" aria-label={ui("Sohbet geçmişini kapat")} onClick={() => setHistoryOpen(false)} />}
   </div>
 }
 
 // ---------- Kaynaklar ----------
 type Found = {title: string, url: string, summary: string, site: string}
+
+function publisher(site:string) {
+  const host=site.toLowerCase().replace(/^www\./,'')
+  const labels:Record<string,string>={'osym.gov.tr':'ÖSYM','meb.gov.tr':'MEB','eba.gov.tr':'MEB','yok.gov.tr':'YÖK','tubitak.gov.tr':'TÜBİTAK','wikipedia.org':'Wikipedia'}
+  for(const [domain,name] of Object.entries(labels)){
+    if(host===domain || host.endsWith('.'+domain)) return name
+  }
+  return host.split('.')[0].slice(0,16).toLocaleUpperCase('tr')
+}
+
 type Upload = {key: string, name: string, state: 'reading' | 'error', message?: string}
 
 const kindIcon = {note: I.Pencil, file: I.Doc, web: I.LinkIcon}
 const kindName = {note: 'Not', file: 'Dosya', web: 'Web sayfası'}
 
 function Sources({onClose, onSelected}: {onClose: () => void, onSelected: (ids: string[]) => void}) {
+  const ui = useUi()
+
   const {user} = useSession()
   const KEY = 'beyza-sources-on:' + (user?.id || '')
   const [list, setList] = useState<Source[] | null>(null)
@@ -185,7 +206,7 @@ function Sources({onClose, onSelected}: {onClose: () => void, onSelected: (ids: 
   const [editor, setEditor] = useState<{id?: string, title: string, body: string} | null>(null), [saving, setSaving] = useState(false)
   const [uploads, setUploads] = useState<Upload[]>([])
   const [q, setQ] = useState(''), [scope, setScope] = useState<'web' | 'academic'>('web'), [depth, setDepth] = useState<'quick' | 'deep'>('quick')
-  const [found, setFound] = useState<Found[] | null>(null), [searching, setSearching] = useState(false), [added, setAdded] = useState<string[]>([])
+  const [found, setFound] = useState<Found[] | null>(null), [searching, setSearching] = useState(false), [added, setAdded] = useState<Record<string,string>>({})
   const [open, setOpen] = useState(''), [preview, setPreview] = useState<string>('')
   const [over, setOver] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
@@ -228,8 +249,9 @@ function Sources({onClose, onSelected}: {onClose: () => void, onSelected: (ids: 
     if (!target) return
     setLinkBusy(true); setError('')
     try {
-      added1(await api('me/sources/url', item ? {url: item.url, title: item.title, summary: item.summary} : {url: /^https?:\/\//i.test(target) ? target : 'https://' + target}))
-      if (item) setAdded(a => [...a, item.url]); else { setUrl(''); setLinking(false) }
+      const source:Source = await api('me/sources/url', item ? {url: item.url, title: item.title, summary: item.summary} : {url: /^https?:\/\//i.test(target) ? target : 'https://' + target})
+      added1(source)
+      if (item) setAdded(a => ({...a,[item.url]:source.id})); else { setUrl(''); setLinking(false) }
     } catch (err) { setError((err as Error).message) } finally { setLinkBusy(false) }
   }
 
@@ -260,7 +282,7 @@ function Sources({onClose, onSelected}: {onClose: () => void, onSelected: (ids: 
   async function research(e: React.FormEvent) {
     e.preventDefault()
     if (q.trim().length < 2) { setError('Aramak için en az iki karakter yaz.'); return }
-    setSearching(true); setError(''); setFound(null); setAdded([])
+    setSearching(true); setError(''); setFound(null)
     try { setFound((await api('me/research', {query: q.trim(), scope, depth})).results) }
     catch (err) { setError((err as Error).message) } finally { setSearching(false) }
   }
@@ -272,87 +294,102 @@ function Sources({onClose, onSelected}: {onClose: () => void, onSelected: (ids: 
     onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }}
     onDrop={e => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) files(e.dataTransfer.files) }}>
     <div className="sources-head">
-      <h2 id="sources-title">Kaynaklar</h2>
-      <button type="button" className="ghost-icon" aria-label="Kaynaklar sütununu kapat" title="Sütunu kapat" onClick={onClose}><I.PanelRight /></button>
+      <h2 id="sources-title">{ui("Kaynaklar")}</h2>
+      <button type="button" className="ghost-icon" aria-label={ui("Kaynaklar sütununu kapat")} title={ui("Sütunu kapat")} onClick={onClose}><I.PanelRight /></button>
     </div>
     <div className="sources-actions">
       <div className="bp-pop">
-        <button type="button" className="chip" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(v => !v)}><I.Plus /> Kaynak ekle</button>
+        <button type="button" className="chip" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(v => !v)}><I.Plus /> {ui("Kaynak ekle")}</button>
         {menu && <div className="bp-menu left down" role="menu">
-          <button type="button" role="menuitem" onClick={() => { setMenu(false); picker.current?.click() }}>Dosya yükle (PDF, görsel, TXT, MD)</button>
-          <button type="button" role="menuitem" onClick={() => { setMenu(false); setLinking(true) }}>Web sitesi bağlantısı</button>
+          <button type="button" role="menuitem" onClick={() => { setMenu(false); picker.current?.click() }}>{ui("Dosya yükle (PDF, görsel, TXT, MD)")}</button>
+          <button type="button" role="menuitem" onClick={() => { setMenu(false); setLinking(true) }}>{ui("Web sitesi bağlantısı")}</button>
         </div>}
       </div>
-      <button type="button" className="chip" onClick={() => { setEditor({title: '', body: ''}); setMenu(false) }}><I.Plus /> Not oluştur</button>
+      <button type="button" className="chip" onClick={() => { setEditor({title: '', body: ''}); setMenu(false) }}><I.Plus /> {ui("Not oluştur")}</button>
       <input ref={picker} type="file" hidden multiple accept={ACCEPT} onChange={e => { if (e.target.files) files(e.target.files); e.target.value = '' }} />
     </div>
 
     {linking && <form className="inline-card" onSubmit={addLink}>
-      <label htmlFor="src-url">Web sitesi adresi</label>
+      <label htmlFor="src-url">{ui("Web sitesi adresi")}</label>
       <input id="src-url" type="url" inputMode="url" placeholder="https://..." value={url} autoFocus onChange={e => setUrl(e.target.value)} />
-      <div className="inline-actions"><button type="button" className="text-link muted" onClick={() => setLinking(false)}>Vazgeç</button><button className="btn btn-red small" disabled={linkBusy}>{linkBusy ? 'Ekleniyor…' : 'Ekle'}</button></div>
+      <div className="inline-actions"><button type="button" className="text-link muted" onClick={() => setLinking(false)}>{ui("Vazgeç")}</button><button className="btn btn-red small" disabled={linkBusy}>{linkBusy ? ui("Ekleniyor…") : ui("Ekle")}</button></div>
     </form>}
 
     {editor && <form className="inline-card" onSubmit={saveNote}>
-      <label htmlFor="note-title">Not başlığı</label>
+      <label htmlFor="note-title">{ui("Not başlığı")}</label>
       <input id="note-title" value={editor.title} maxLength={120} autoFocus onChange={e => setEditor({...editor, title: e.target.value})} />
-      <label htmlFor="note-body">Not</label>
+      <label htmlFor="note-body">{ui("Not")}</label>
       <textarea id="note-body" rows={6} value={editor.body} onChange={e => setEditor({...editor, body: e.target.value})} />
-      <div className="inline-actions"><button type="button" className="text-link muted" onClick={() => setEditor(null)}>Vazgeç</button><button className="btn btn-red small" disabled={saving}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button></div>
+      <div className="inline-actions"><button type="button" className="text-link muted" onClick={() => setEditor(null)}>{ui("Vazgeç")}</button><button className="btn btn-red small" disabled={saving}>{saving ? ui("Kaydediliyor…") : ui("Kaydet")}</button></div>
     </form>}
 
     <form className="web-search" onSubmit={research}>
-      <label htmlFor="web-q" className="sr-only">Web'de yeni kaynaklar arayın</label>
-      <input id="web-q" placeholder="Web'de yeni kaynaklar arayın" value={q} maxLength={300} onChange={e => setQ(e.target.value)} />
+      <label htmlFor="web-q" className="sr-only">{ui("Web'de yeni kaynaklar arayın")}</label>
+      <input id="web-q" placeholder={ui("Web'de yeni kaynaklar arayın")} value={q} maxLength={300} onChange={e => setQ(e.target.value)} />
       <div className="web-tools">
-        <label className="pill-select"><I.Globe /><span className="sr-only">Arama alanı</span>
-          <select value={scope} onChange={e => setScope(e.target.value as any)}><option value="web">Web</option><option value="academic">Akademik</option></select><I.Chevron /></label>
-        <label className="pill-select"><I.Find size={14} /><span className="sr-only">Araştırma derinliği</span>
-          <select value={depth} onChange={e => setDepth(e.target.value as any)}><option value="quick">Hızlı Araştırma</option><option value="deep">Derin Araştırma</option></select><I.Chevron /></label>
+        <label className="pill-select"><I.Globe /><span className="sr-only">{ui("Arama alanı")}</span>
+          <select value={scope} onChange={e => setScope(e.target.value as any)}><option value="web">{ui("Web")}</option><option value="academic">Akademik</option></select><I.Chevron /></label>
+        <label className="pill-select"><I.Find size={14} /><span className="sr-only">{ui("Araştırma derinliği")}</span>
+          <select value={depth} onChange={e => setDepth(e.target.value as any)}><option value="quick">{ui("Hızlı Araştırma")}</option><option value="deep">{ui("Derin Araştırma")}</option></select><I.Chevron /></label>
         <span className="bp-grow" />
-        <button className="send-square" aria-label="Web'de ara" disabled={searching}><I.ArrowUp /></button>
+        <button className="send-square" aria-label={ui("Web'de ara")} disabled={searching}><I.ArrowUp /></button>
       </div>
     </form>
 
-    {error && <p className="src-error" role="alert">{error} <button type="button" className="text-link" onClick={() => setError('')}>Kapat</button></p>}
-    {searching && <p className="muted-line" role="status">Web'de aranıyor… {depth === 'deep' ? 'Derin araştırma biraz sürebilir.' : ''}</p>}
-    {found && <div className="found">
-      <div className="found-head"><h3>Bulunan kaynaklar</h3><button type="button" className="text-link muted" onClick={() => setFound(null)}>Kapat</button></div>
-      {found.length === 0 && <p className="muted-line">Uygun kaynak bulunamadı. Aramayı değiştirip tekrar dene.</p>}
-      <ul>{found.map(f => <li key={f.url}>
-        <div><a href={f.url} target="_blank" rel="noopener noreferrer nofollow">{f.title}</a><span className="site">{f.site}</span><p>{f.summary}</p></div>
-        <button type="button" className="chip small" disabled={added.includes(f.url) || linkBusy} onClick={() => addLink(undefined, f)}>{added.includes(f.url) ? 'Eklendi' : 'Ekle'}</button>
-      </li>)}</ul>
-    </div>}
+    {error && <p className="src-error" role="alert">{error} <button type="button" className="text-link" onClick={() => setError('')}>{ui("Kapat")}</button></p>}
+    {searching && <p className="muted-line" role="status">{ui("Web'de aranıyor…")} {depth === 'deep' ? ui("Derin araştırma biraz sürebilir.") : ''}</p>}
+    {found && <section className="found" aria-label={ui("Bulunan Kaynaklar")}>
+      <header className="found-head">
+        <div>
+          <h3>{ui("Bulunan Kaynaklar")}</h3>
+          <div className="found-count" role="status"><I.Globe />{found.length} {ui("kaynak bulundu")}</div>
+        </div>
+        <button type="button" className="found-close" onClick={() => setFound(null)}><I.Close />{ui("Kapat")}</button>
+      </header>
+      {!found.length && <p className="muted-line">{ui("Aramayı değiştirip tekrar dene.")}</p>}
+      <ul>{found.map(f => {
+        const saved=list?.some(s=>s.url===f.url || s.id===added[f.url])
+        return <li key={f.url}>
+          <div className="found-site"><I.Globe /><span>{f.site}</span><span className="found-label">{publisher(f.site)}</span></div>
+          <div className="found-copy">
+            <a href={f.url} target="_blank" rel="noopener noreferrer nofollow">{f.title}</a>
+            {f.summary && <p>{f.summary}</p>}
+          </div>
+          <button type="button" className={'found-add'+(saved?' saved':'')} disabled={saved || linkBusy} onClick={() => addLink(undefined, f)}>
+            {saved ? <><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m4 12 5 5L20 6"/></svg>{ui("Eklendi")}</> : <><I.Plus />{ui("Ekle")}</>}
+          </button>
+        </li>
+      })}</ul>
+    </section>}
 
-    {list === null && !error && <p className="muted-line" role="status">Kaynaklar yükleniyor…</p>}
-    {(list && list.length > 0 || uploads.length > 0) && <ul className="src-list" aria-label="Kaynakların">
+    {list === null && !error && <p className="muted-line" role="status">{ui("Kaynaklar yükleniyor…")}</p>}
+    {(list && list.length > 0 || uploads.length > 0) && <ul className="src-list" aria-label={ui("Kaynakların")}>
       {uploads.map(u => <li key={u.key} className="src-item">
         <span className="src-icon"><I.Doc /></span>
-        <div className="src-main"><span className="src-title">{u.name}</span><span className="src-meta" role={u.state === 'error' ? 'alert' : 'status'}>{u.state === 'reading' ? 'Okunuyor…' : u.message}</span></div>
-        {u.state === 'error' && <button type="button" className="ghost-icon small" aria-label="Kaldır" onClick={() => setUploads(x => x.filter(y => y.key !== u.key))}><I.Close /></button>}
+        <div className="src-main"><span className="src-title">{u.name}</span><span className="src-meta" role={u.state === 'error' ? 'alert' : 'status'}>{u.state === 'reading' ? ui("Okunuyor…") : u.message}</span></div>
+        {u.state === 'error' && <button type="button" className="ghost-icon small" aria-label={ui("Kaldır")} onClick={() => setUploads(x => x.filter(y => y.key !== u.key))}><I.Close /></button>}
       </li>)}
       {(list || []).map(s => { const Icon = kindIcon[s.kind]; return <li key={s.id} className={'src-item' + (on.includes(s.id) ? ' on' : '')}>
         <input type="checkbox" checked={on.includes(s.id)} onChange={() => choose(s.id)} aria-label={'“' + s.title + '” sohbette kullanılsın'} />
         <span className="src-icon"><Icon /></span>
         <button type="button" className="src-main" aria-expanded={open === s.id} onClick={() => expand(s)}>
           <span className="src-title">{s.title}</span>
-          <span className="src-meta">{kindName[s.kind]} · {s.size.toLocaleString('tr-TR')} karakter</span>
+          <span className="src-meta">{kindName[s.kind]} · {s.size.toLocaleString('tr-TR')} {ui("karakter")}</span>
         </button>
         <button type="button" className="ghost-icon small" aria-label={'“' + s.title + '” kaynağını sil'} onClick={() => remove(s)}><I.Trash /></button>
         {open === s.id && <div className="src-preview">
-          {s.url && <a href={s.url} target="_blank" rel="noopener noreferrer nofollow">{s.url}</a>}
-          <p>{preview ? preview.slice(0, 700) + (preview.length > 700 ? '…' : '') : 'Yükleniyor…'}</p>
-          {s.kind === 'note' && preview && <button type="button" className="text-link" onClick={() => setEditor({id: s.id, title: s.title, body: preview})}>Düzenle</button>}
+          {s.url && <a href={s.url} target="_blank" rel="noopener noreferrer nofollow">{ui("Kaynağı aç")}</a>}
+          <p>{preview ? preview.slice(0, 700) + (preview.length > 700 ? '…' : '') : ui("Yükleniyor…")}</p>
+          {s.kind === 'note' && preview && <button type="button" className="text-link" onClick={() => setEditor({id: s.id, title: s.title, body: preview})}>{ui("Düzenle")}</button>}
         </div>}
       </li> })}
     </ul>}
 
     <div className={'dropzone' + (empty ? ' big' : '') + (over ? ' over' : '')}>
       <span className="drop-icon"><I.Folder /></span>
-      <h3>Drop sources here</h3>
-      <p>Add files, websites, and more. Then ask questions or create something based on these sources.</p>
-      <button type="button" className="text-link" onClick={() => picker.current?.click()}>Add a source</button>
+      <h3>{ui("Kaynakları buraya bırakın")}</h3>
+      <p>{ui("Dosya, web sitesi veya not ekleyin. Ardından bu kaynaklara dayanarak sorular sorun veya yeni içerikler oluşturun.")}</p>
+      <button type="button" className="text-link" onClick={() => picker.current?.click()}>{ui("Kaynak ekle")}</button>
     </div>
   </aside>
 }

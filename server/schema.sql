@@ -27,6 +27,14 @@ CREATE TABLE IF NOT EXISTS notices(id TEXT PRIMARY KEY,owner TEXT,title TEXT,unr
 CREATE TABLE IF NOT EXISTS support(id TEXT PRIMARY KEY,owner TEXT,expert TEXT,question TEXT,state TEXT,answer TEXT);
 CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY,owner TEXT,kind TEXT,target TEXT,reason TEXT,state TEXT);
 PRAGMA user_version=1;
+CREATE TABLE IF NOT EXISTS school_roles(owner TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE, role TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS school_links(student TEXT REFERENCES users ON DELETE CASCADE, adult TEXT REFERENCES users ON DELETE CASCADE, PRIMARY KEY(student,adult));
+CREATE TABLE IF NOT EXISTS school_entries(id TEXT PRIMARY KEY, student TEXT REFERENCES users ON DELETE CASCADE, teacher TEXT REFERENCES users ON DELETE CASCADE, day TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL, answer TEXT, score INTEGER);
+CREATE TABLE IF NOT EXISTS task_details(
+    task TEXT PRIMARY KEY REFERENCES school_entries(id) ON DELETE CASCADE,
+    simplified TEXT NOT NULL DEFAULT '', draft INTEGER, feedback TEXT NOT NULL DEFAULT '',
+    revision INTEGER NOT NULL DEFAULT 0, notice TEXT UNIQUE REFERENCES notices(id) ON DELETE SET NULL
+);
 COMMIT;
 CREATE TABLE IF NOT EXISTS corrections(item TEXT PRIMARY KEY,answer INTEGER,reason TEXT);
 CREATE TABLE IF NOT EXISTS recovery(owner TEXT PRIMARY KEY REFERENCES users,code TEXT,expires INTEGER);
@@ -34,3 +42,11 @@ CREATE TABLE IF NOT EXISTS sync(id TEXT PRIMARY KEY,owner TEXT,resource TEXT,cre
 CREATE TABLE IF NOT EXISTS activities(id TEXT PRIMARY KEY,owner TEXT,fingerprint TEXT,task TEXT,items TEXT,answers TEXT,expires INTEGER);
 CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY,owner TEXT REFERENCES users,kind TEXT,title TEXT,body TEXT,url TEXT,created INTEGER);
 CREATE INDEX IF NOT EXISTS sources_owner ON sources(owner,created);
+
+CREATE TABLE IF NOT EXISTS family_settings(
+    student TEXT NOT NULL, adult TEXT NOT NULL, pin TEXT, topics TEXT NOT NULL DEFAULT '[]',
+    PRIMARY KEY(student,adult),
+    FOREIGN KEY(student,adult) REFERENCES school_links(student,adult) ON DELETE CASCADE
+);
+INSERT OR IGNORE INTO family_settings(student,adult)
+SELECT l.student,l.adult FROM school_links l JOIN school_roles r ON r.owner=l.adult WHERE r.role='parent';

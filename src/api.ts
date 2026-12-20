@@ -32,7 +32,7 @@ export function read(k: string) { try { return localStorage.getItem(k) } catch {
 export function save(k: string, v?: string) { try { if (v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); return true } catch { return false } }
 
 // Akış: POST /api/<path>, yanıt NDJSON. Her {"t":"d","v":...} parçası onDelta'ya gider; {"t":"end","turn"} döner.
-export async function stream(path: string, body: unknown, onDelta: (text: string) => void, onStart?: (ev: any) => void): Promise<any> {
+export async function stream(path: string, body: unknown, onDelta: (text: string) => void, onStart?: (ev: any) => void, onQuiz?: () => void): Promise<any> {
   const ticket = epoch
   let res: Response
   try {
@@ -60,6 +60,7 @@ export async function stream(path: string, body: unknown, onDelta: (text: string
         if (!line.trim()) continue
         const ev = JSON.parse(line)
         if (ev.t === 'd') onDelta(ev.v)
+        else if (ev.t === 'quiz') onQuiz?.()
         else if (ev.t === 'start') onStart?.(ev)
         else if (ev.t === 'end') end = ev.turn
         else if (ev.t === 'err') throw new Problem(ev.message, ev.status)

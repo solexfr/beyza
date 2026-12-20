@@ -1,0 +1,73 @@
+.catalog {
+  --sheet:#fff;
+  --edge:#dce0e5;
+  --sub:#434d59;
+  --wash:#fdf0f0;
+  display:grid;
+  grid-template-columns:clamp(205px,20vw,252px) minmax(0,1fr);
+  height:100%;
+  background:#fafafb;
+  color:#141923;
+  font-size:14px;
+}
+[data-theme=dark] .catalog {
+  --sheet:#191b21;
+  --edge:#343944;
+  --sub:#c2cad4;
+  --wash:#412126;
+  color:#eee;
+  background:#101116;
+}
+.catalog :is(h1,h2,h3,p) { margin:0; }
+.catalog :is(button,input,select) { font:inherit; color:inherit; }
+.catalog button { cursor:pointer; border:0; background:none; }
+.catalog-filters,.catalog-main { padding:24px 22px; overflow:auto; }
+.catalog-filters { background:var(--sheet); border-right:1px solid var(--edge); }
+.catalog-filters h2 { font-size:19px; }
+.catalog-filters h3 { margin:26px 0 9px; font-size:14px; }
+.catalog-filters :is(button,label),.catalog-tabs button,.catalog-main header label,.course-cover span {
+  display:flex; gap:7px; align-items:center;
+}
+.catalog-filters :is(button,label) { width:100%; padding:9px 11px; border-radius:6px; text-align:left; }
+.catalog-filters button:hover,.catalog-filters button[aria-pressed=true] { background:var(--wash); color:#bd101d; }
+[data-theme=dark] .catalog-filters button[aria-pressed=true] { color:#ff8e96; }
+.catalog-filters input { margin:0; width:15px; height:15px; accent-color:var(--red); }
+.catalog-main header { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-start; border-bottom:1px solid var(--edge); padding-bottom:21px; }
+.catalog-main header div { margin-right:auto; }
+.catalog-main h1 { font-size:23px; margin-bottom:4px; }
+.catalog-main header p,.course-info footer span { color:var(--sub); }
+.catalog-main header :is(label,select),.catalog-tabs button,.course-info>span {
+  background:var(--sheet); border:1px solid var(--edge); border-radius:7px; padding:7px 10px;
+}
+.catalog-main header label { max-width:100%; color:var(--sub); }
+.catalog-main header input { width:178px; min-width:0; background:transparent; border:0; outline:0; }
+.catalog-main header label:focus-within { outline:2px solid var(--red); }
+.catalog-main header select { height:35px; }
+.catalog-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 25px; }
+.catalog-tabs button,.course-info>span { border-radius:20px; }
+.catalog-tabs button[aria-pressed=true],.course-info footer :is(button,a) {
+  background:var(--red); color:white; border-color:var(--red); border-radius:20px; text-decoration:none; padding:7px 13px;
+}
+.catalog-tabs button:hover,.course-info footer :is(button,a):hover { background:var(--red-dark); color:white; }
+.course-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.course-card { display:flex; flex-direction:column; overflow:hidden; border-radius:11px; border:1px solid var(--edge); box-shadow:0 1px 3px #0001; background:var(--sheet); }
+.course-cover { position:relative; background-image:url('/demo-dersler/covers.png'); background-size:301% auto; aspect-ratio:1.76; }
+.course-cover span { position:absolute; top:10px; left:10px; border-radius:30px; background:#fffffff0; color:#222936; box-shadow:0 1px 5px #0002; padding:4px 8px; font-size:12px; }
+.course-cover span+span { inset:auto 10px 10px auto; }
+.course-info { display:flex; flex:1; flex-direction:column; align-items:start; padding:13px 14px; gap:8px; }
+.course-info>span { padding:3px 8px; font-size:12px; }
+.course-info h2 { font-size:16px; }
+.course-info footer { margin-top:auto; width:100%; display:flex; align-items:center; justify-content:space-between; gap:5px; }
+.course-card { position:relative; }
+.course-card a::after { content:''; position:absolute; inset:0; }
+.course-card:focus-within,.course-card:hover { border-color:var(--red); }
+@media(max-width:1100px){.course-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }}
+@media(max-width:830px){
+  .catalog { display:block; overflow:auto; }
+  .catalog-filters,.catalog-main { padding:14px; overflow:visible; }
+  .catalog-filters :is(.format-filter,h2) { display:none; }
+  .catalog-filters>div { display:flex; align-items:center; gap:6px; overflow:auto; }
+  .catalog-filters :is(button,label,h3) { margin:0; width:auto; white-space:nowrap; }
+  .catalog-main header div { width:100%; }
+}
+@media(max-width:600px){.course-grid { grid-template-columns:minmax(0,1fr); }}

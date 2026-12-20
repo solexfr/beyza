@@ -59,7 +59,9 @@ class Profile(Input):
     reduced:bool=False
     low:bool=False
     size:Literal[100,125,150]=100
-    language:Literal["Türkçe","İngilizce","Arapça"]="Türkçe"
+    focus:bool=False
+    reader:bool=False
+    language:Literal["Türkçe","Azərbaycanca","İngilizce","Arapça"]="Türkçe"
     target:Literal["Türkçe","İngilizce","Arapça"]="İngilizce"
     hidden:list[Literal["K01","K02","K03"]]=Field(default_factory=list,max_length=3)
     video:bool=True
@@ -76,6 +78,7 @@ class Edit(Profile):
     rev:int
 
 class Auth(BaseModel,extra="forbid"):
+    school_role:Literal["student","teacher","parent"]="student"
     email:str=Field(max_length=200)
     password:str=Field(min_length=8,max_length=128)
     name:str=Field(default="",max_length=60)
@@ -116,6 +119,43 @@ def password(r:Request,res:Response,a:Password):
         issue(c,r,res,u["id"])
     return {}
 
+class EmailChange(BaseModel,extra="forbid"):
+    email:str=Field(max_length=200)
+    password:str=Field(max_length=128)
+
+@app.post("/api/me/email")
+def change_email(a:EmailChange,r:Request,res:Response):
+    email=a.email.strip().lower()
+    valid(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email),"Geçerli bir e-posta adresi gir.")
+    with db(True) as c: quota(c,"pw"+member(c,r)["id"],6)
+    with db(True) as c:
+        u=member(c,r)
+        valid(verify(u["password"],a.password),"Mevcut şifre doğru değil.")
+        check(not c.one("SELECT 1 FROM users WHERE email=?",email),409,"Bu e-posta adresi kullanılamıyor.")
+        c.execute("UPDATE users SET email=? WHERE id=?",(email,u["id"]))
+        c.execute("DELETE FROM sessions WHERE owner=?",(u["id"],))
+        issue(c,r,res,u["id"])
+        return view({**u,"email":email})
+
+class Preferences(Input):
+    rev:int
+    name:str|None=Field(default=None,min_length=1,max_length=60)
+    size:Literal[100,125,150]|None=None
+    focus:bool|None=None
+    reader:bool|None=None
+    language:Literal["Türkçe","Azərbaycanca"]|None=None
+
+@app.patch("/api/me/settings")
+def preferences(a:Preferences,r:Request):
+    with db(True) as c:
+        u=member(c,r)
+        current(u["rev"]==a.rev)
+        changes=a.model_dump(exclude_none=True,exclude={"rev"})
+        valid(changes)
+        value={**profile(u),**changes}
+        c.execute("UPDATE profiles SET value=?,rev=rev+1 WHERE owner=?",(dump(value),u["id"]))
+        return view(member(c,r))
+
 def recovery_code(c,owner):
     code=secrets.token_hex(16)
     c.execute("INSERT OR REPLACE INTO recovery VALUES(?,?,?)",(owner,digest(code),now()+365*86400))
@@ -149,6 +189,7 @@ def auth(action:Literal["login","register"],a:Auth,r:Request,res:Response):
             check(not u,409,"Kayıt oluşturulamadı. Giriş yapmayı deneyebilirsin.")
             owner=uid()
             c.execute("INSERT INTO users(id,email,password) VALUES(?,?,?)",(owner,email,hasher.hash(a.password)))
+            c.execute("INSERT INTO school_roles VALUES(?,?)",(owner,a.school_role))
             c.execute("INSERT INTO profiles(owner,value) VALUES(?,?)",(owner,Profile(name=a.name).model_dump_json()))
         else:
             check(verify(u["password"] if u else dummy,a.password) and u,401,"E-posta veya şifre hatalı.")
@@ -186,6 +227,8 @@ from . import resources
 app.include_router(resources.router)
 from . import sources
 app.include_router(sources.router)
+from . import school
+app.include_router(school.router)
 
 @app.get("/{path:path}")
 def spa(path:str):
